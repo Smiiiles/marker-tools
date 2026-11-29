@@ -11,7 +11,8 @@ $cfg = "$env:APPDATA\marker"
 $llama = "$env:LOCALAPPDATA\marker\llama"
 
 function Say($m) { Write-Host ">> $m" }
-function Install-Pkg($id) {
+function Install-Pkg($id, $have) {
+    if ($have -and (& $have)) { Say "$id already installed"; return }
     winget.exe install -e --id $id --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189 -and $LASTEXITCODE -ne -1978335212) { throw "winget install $id failed ($LASTEXITCODE)" }
 }
@@ -23,10 +24,10 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "winget is 
 if (-not (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) { Write-Warning "no NVIDIA GPU found. This setup uses CUDA; without it Marker runs on the CPU and llama-server will not start. Use --server mode instead (see README)." }
 
 Say "installing Python 3.12, git, Tesseract and pandoc"
-Install-Pkg Python.Python.3.12
-Install-Pkg Git.Git
-Install-Pkg UB-Mannheim.TesseractOCR
-Install-Pkg JohnMacFarlane.Pandoc
+Install-Pkg Python.Python.3.12 { try { py -3.12 -c "0" 2>$null; $LASTEXITCODE -eq 0 } catch { $false } }
+Install-Pkg Git.Git { Get-Command git -ErrorAction SilentlyContinue }
+Install-Pkg UB-Mannheim.TesseractOCR { (Get-Command tesseract -ErrorAction SilentlyContinue) -or (Test-Path "$env:ProgramFiles\Tesseract-OCR\tesseract.exe") }
+Install-Pkg JohnMacFarlane.Pandoc { Get-Command pandoc -ErrorAction SilentlyContinue }
 Refresh-Path
 
 py -3.12 -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pipx') is None)"
@@ -47,7 +48,12 @@ if (Test-Path $vpy) {
     Run py -3.12 -m pipx runpip marker-pdf check
 }
 
-if (Test-Path "$llama\llama-server.exe") {
+$cur = $null
+if (Test-Path "$cfg\env") { $cur = ((Get-Content "$cfg\env") -match "^(export )?LLAMA_CPP_BINARY=" | Select-Object -Last 1) -replace "^(export )?LLAMA_CPP_BINARY=", "" }
+if ($cur) { $cur = [Environment]::ExpandEnvironmentVariables($cur) }
+if ($cur -and (Test-Path $cur)) {
+    Say "llama-server already set up: $cur"
+} elseif (Test-Path "$llama\llama-server.exe") {
     Say "llama-server already there: $llama"
 } else {
     Say "downloading llama.cpp $llamaTag (CUDA 13)"
