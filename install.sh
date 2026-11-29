@@ -28,7 +28,10 @@ if [ "$OS" = Linux ]; then
 elif [ "$OS" = Darwin ]; then
   command -v brew >/dev/null || die "Homebrew is needed: https://brew.sh"
   say "installing packages (brew)"
-  brew install python@3.12 pipx llama.cpp poppler pango tesseract git
+  P=""
+  for x in python3.12:python@3.12 pipx:pipx llama-server:llama.cpp pdfinfo:poppler tesseract:tesseract git:git; do command -v "${x%%:*}" >/dev/null || P="$P ${x#*:}"; done
+  brew list pango >/dev/null 2>&1 || P="$P pango"
+  [ -z "$P" ] || brew install $P
 else
   die "unsupported OS: $OS (Windows: use install.ps1)"
 fi
@@ -38,7 +41,7 @@ PY312=$(command -v python3.12 || true)
 pipx ensurepath >/dev/null 2>&1 || true
 export PATH="$HOME/.local/bin:$PATH"
 
-if pipx list --short 2>/dev/null | grep -q '^marker-pdf '; then
+if pipx list --short 2>/dev/null | grep '^marker-pdf ' >/dev/null; then
   say "marker-pdf already installed, keeping it (marker check compares versions)"
 else
   say "installing marker-pdf 2.0.0 (several GB, takes a while)"
@@ -59,6 +62,13 @@ touch "$CFG/env"
 
 if [ "$OS" = Linux ]; then
   CUR=$(sed -n 's/^export LLAMA_CPP_BINARY=//p' "$CFG/env" | tail -n 1)
+  if [ -z "$CUR" ] || [ ! -x "$CUR" ]; then
+    CUR=$(command -v llama-server || true)
+    if [ -n "$CUR" ]; then
+      sed -i '/^export LLAMA_CPP_BINARY=/d' "$CFG/env"
+      echo "export LLAMA_CPP_BINARY=$CUR" >> "$CFG/env"
+    fi
+  fi
   if [ -n "$CUR" ] && [ -x "$CUR" ]; then
     say "llama-server already set up: $CUR"
   else
