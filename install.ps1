@@ -11,8 +11,8 @@ $cfg = "$env:APPDATA\marker"
 $llama = "$env:LOCALAPPDATA\marker\llama"
 
 function Say($m) { Write-Host ">> $m" }
-function Winget($id) {
-    winget install -e --id $id --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
+function Install-Pkg($id) {
+    winget.exe install -e --id $id --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189 -and $LASTEXITCODE -ne -1978335212) { throw "winget install $id failed ($LASTEXITCODE)" }
 }
 function Refresh-Path { $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") }
@@ -23,10 +23,10 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "winget is 
 if (-not (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) { Write-Warning "no NVIDIA GPU found. This setup uses CUDA; without it Marker runs on the CPU and llama-server will not start. Use --server mode instead (see README)." }
 
 Say "installing Python 3.12, git, Tesseract and pandoc"
-Winget Python.Python.3.12
-Winget Git.Git
-Winget UB-Mannheim.TesseractOCR
-Winget JohnMacFarlane.Pandoc
+Install-Pkg Python.Python.3.12
+Install-Pkg Git.Git
+Install-Pkg UB-Mannheim.TesseractOCR
+Install-Pkg JohnMacFarlane.Pandoc
 Refresh-Path
 
 Run py -3.12 -m pip install --user --quiet pipx
