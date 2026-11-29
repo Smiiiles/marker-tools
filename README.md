@@ -12,6 +12,22 @@ Written with Claude Opus 5.5 (Medium), by Smiles and Bruno. GPL-3.0, see `LICENS
 
 ## Install
 
+### Quick install
+
+The [latest release](https://github.com/Smiiiles/marker-tools/releases/latest) has installers that do everything below: system packages, Marker and Surya at the tested versions, llama.cpp, the repo, the scripts and `marker repair`. Rerunning one keeps what is already set up. Linux (Fedora/Nobara, Ubuntu 24.04 or newer, x86_64 or aarch64) and macOS (Homebrew):
+
+```bash
+curl -fsSL https://github.com/Smiiiles/marker-tools/releases/latest/download/install.sh | bash
+```
+
+Windows 10/11 x64 with an NVIDIA GPU (normal PowerShell, not admin):
+
+```powershell
+irm https://github.com/Smiiiles/marker-tools/releases/latest/download/install.ps1 | iex
+```
+
+The sections below are the same steps by hand.
+
 ### Linux
 
 Fedora:
