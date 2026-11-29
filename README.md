@@ -8,7 +8,7 @@ Local, open-source replacement for Mathpix's PDF-to-Markdown conversion. Everyth
 
 Versions: `marker-pdf 2.0.0`, `surya-ocr 0.22.1`, Python 3.12. Tested on Linux (HP OmniBook X Flip 14 on Nobara 44 KDE, HomeServer on Fedora 44) and macOS (MacBook Air M3, 8 GB). Windows has its own wrapper, see Windows.
 
-Written with Claude (Anthropic), by Smiles and Bruno. GPL-3.0, see `LICENSE`, the same license as `marker-pdf`. No model weights are included: Marker downloads them on the first run.
+Written with Claude Opus 5.5 (Medium), by Smiles and Bruno. GPL-3.0, see `LICENSE`, the same license as `marker-pdf`. No model weights are included: Marker downloads them on the first run.
 
 ## Install
 
