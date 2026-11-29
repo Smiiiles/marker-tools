@@ -29,7 +29,8 @@ Install-Pkg UB-Mannheim.TesseractOCR
 Install-Pkg JohnMacFarlane.Pandoc
 Refresh-Path
 
-Run py -3.12 -m pip install --quiet --disable-pip-version-check pipx
+py -3.12 -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pipx') is None)"
+if ($LASTEXITCODE -ne 0) { Run py -3.12 -m pip install --quiet --disable-pip-version-check --force-reinstall pipx }
 Run py -3.12 -m pipx ensurepath
 $venvs = (py -3.12 -m pipx environment --value PIPX_LOCAL_VENVS).Trim()
 $vpy = "$venvs\marker-pdf\Scripts\python.exe"
