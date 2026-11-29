@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-import hashlib, json, os, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 BIN = Path.home() / ".local/bin"
 CACHE = Path.home() / ".cache/mdconv"
 IMAGE = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
-OFFICE = {".docx", ".pptx", ".xlsx", ".xls", ".epub", ".msg", ".html", ".htm"}
-HOOK = OFFICE | {".pdf"}
+OFFICE = {".docx", ".xlsx", ".xls", ".epub", ".msg", ".html", ".htm", ".zip"}
+SLIDES = {".pptx", ".ppt", ".odp"}
+MEDIA = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus", ".aac", ".mp4", ".mkv", ".webm", ".mov"}
+HOOK = OFFICE | SLIDES | MEDIA | {".pdf"}
 ALL = HOOK | IMAGE
 
 
@@ -15,7 +17,23 @@ def run(cmd, log):
     subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
+def transcript(target, d):
+    md = d / "transcript.md"
+    if md.exists():
+        return md
+    d.mkdir(parents=True, exist_ok=True)
+    with open(d / "log.txt", "w") as log:
+        run(["transcribe", target], log)
+    m = re.findall(r"done: (.+?\.md) \(", (d / "log.txt").read_text())
+    if not m:
+        return None
+    shutil.copy(m[-1], md)
+    return md
+
+
 def convert(path, exts=ALL):
+    if str(path).startswith(("http://", "https://")):
+        return transcript(path, CACHE / hashlib.sha1(path.encode()).hexdigest()[:16])
     src = Path(path).expanduser().resolve()
     ext = src.suffix.lower()
     if ext not in exts or not src.is_file():
@@ -26,11 +44,18 @@ def convert(path, exts=ALL):
     hit = md if md.exists() else next(d.glob("*/*.md"), None)
     if hit:
         return hit
+    if ext in MEDIA:
+        return transcript(src, d)
     d.mkdir(parents=True, exist_ok=True)
     with open(d / "log.txt", "w") as log:
         if ext in OFFICE:
             run([BIN / "markitdown", src, "-o", md], log)
             return md if md.exists() else None
+        if ext in SLIDES:
+            run(["soffice", "-env:UserInstallation=file:///tmp/mdconv-lo", "--headless", "--convert-to", "pdf", "--outdir", d, src], log)
+            src = d / (src.stem + ".pdf")
+            if not src.exists():
+                return None
         run([BIN / "marker", "--out", d, src], log)
     return next(d.glob("*/*.md"), None)
 
@@ -51,7 +76,7 @@ def hook():
 def mcp():
     tool = {
         "name": "to_markdown",
-        "description": "Convert a local PDF, image, docx, pptx, xlsx, epub or html file to Markdown. Use instead of reading such files directly.",
+        "description": "Convert a local PDF, image, docx, pptx, xlsx, epub, html, zip, audio or video file, or a video URL (YouTube etc.), to Markdown. Use instead of reading such files directly.",
         "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
     }
     for line in sys.stdin:
