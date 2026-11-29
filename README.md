@@ -368,7 +368,7 @@ MARKER_REMOTE_SHARE=/path/of/the/share/on/the/server
 `mdconv` makes Claude read PDFs and office files as Markdown. PDFs and images go through `marker`, pptx/ppt/odp through LibreOffice and then `marker`, docx/xlsx/epub/msg/html/zip through [MarkItDown](https://github.com/microsoft/markitdown), and audio, video and video URLs through [transcribe](https://github.com/Smiiiles/transcribe). Results are cached in `~/.cache/mdconv`, keyed on file name, mtime and size, so a file is converted once and moving it with `mv` keeps the cache.
 
 - **Claude Code** (also the Code tab in the desktop app): a `Read` hook swaps the file for its Markdown. No extra tokens. Images are left alone, so screenshots still reach Claude as pictures.
-- **Claude desktop app, Chat tab**: a local MCP server with one tool, `to_markdown(path)`. Works for files on disk, not for files attached in the chat.
+- **Claude desktop app, Chat tab**: a local MCP server with one tool, `to_markdown(path)`. Claude calls it by itself when you give it the path to a local file, so there's no command to type. Files dragged into the chat are not converted: they're uploaded to Anthropic's servers, where the local server can't reach them, and Claude reads them with its own PDF reader. To get Marker output, paste the file's path instead of attaching the file.
 
 ### Install
 
