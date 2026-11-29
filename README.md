@@ -363,6 +363,72 @@ MARKER_REMOTE_SHARE=/path/of/the/share/on/the/server
 - Tesseract from the installer reads English only. Swedish and German can be added in its installer.
 - `earlyoom` and the `MemoryHigh` ceiling are Linux-only.
 
+## Auto-convert in Claude (mdconv)
+
+`mdconv` makes Claude read PDFs and office files as Markdown. PDFs and images go through `marker`, docx/pptx/xlsx/epub/html through [MarkItDown](https://github.com/microsoft/markitdown). Results are cached in `~/.cache/mdconv`, keyed on file name, mtime and size, so a file is converted once and moving it with `mv` keeps the cache.
+
+- **Claude Code** (also the Code tab in the desktop app): a `Read` hook swaps the file for its Markdown. No extra tokens. Images are left alone, so screenshots still reach Claude as pictures.
+- **Claude desktop app, Chat tab**: a local MCP server with one tool, `to_markdown(path)`. Works for files on disk, not for files attached in the chat.
+
+### Install
+
+```bash
+cp mdconv.py ~/.local/bin/mdconv && chmod +x ~/.local/bin/mdconv
+```
+
+```bash
+pipx install 'markitdown[docx,pptx,xlsx,xls,outlook]'
+```
+
+Test:
+
+```bash
+mdconv some.pdf
+```
+
+### Claude Code hook
+
+```bash
+[ -f ~/.claude/settings.json ] || echo '{}' > ~/.claude/settings.json
+```
+
+```bash
+cp ~/.claude/settings.json ~/.claude/settings.json.bak
+```
+
+```bash
+jq --arg c "$HOME/.local/bin/mdconv --hook" '.hooks.PreToolUse += [{"matcher":"Read","hooks":[{"type":"command","command":$c,"timeout":1800}]}]' ~/.claude/settings.json > ~/.claude/settings.json.new && mv ~/.claude/settings.json.new ~/.claude/settings.json
+```
+
+### Desktop app MCP
+
+Linux:
+
+```bash
+cfg=~/.config/Claude/claude_desktop_config.json
+```
+
+macOS:
+
+```bash
+cfg=~/Library/"Application Support"/Claude/claude_desktop_config.json
+```
+
+Then:
+
+```bash
+cp "$cfg" "$cfg.bak" && jq --arg c "$HOME/.local/bin/mdconv" --arg p "$PATH" '.mcpServers.mdconv = {"command":$c,"args":["--mcp"],"env":{"PATH":$p}}' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+```
+
+Restart the desktop app.
+
+### Notes
+
+- The first read of a PDF waits for `marker`: about a minute for a short one, longer for books. After that it comes from the cache.
+- The hook lets Claude read PDFs and office files without a permission prompt.
+- A long conversion in the Chat tab may time out. Run `mdconv FILE` in a terminal first, and the chat gets the cached result.
+- Not yet tested on the 8 GB MacBook Air or on Windows.
+
 ## Troubleshooting
 
 Start with `marker check`. It checks the installed scripts against the repo, the `marker` link, the Marker version and pin, `llama-server`, `pdfinfo`, pandoc and, if set up, the remote machine, and says what is broken. `marker repair` reinstalls every script from the repo, relinks `marker` and pins Marker. If `marker` itself is broken (for example a `pipx upgrade` or reinstall put Marker's own `marker` back), call the wrapper directly:
