@@ -1,4 +1,12 @@
-# PDF and images to Markdown (local, Marker + Surya)
+<h1 align="center">PDF and images to Markdown (local, Marker + Surya)</h1>
+
+<p align="center">
+  <a href="https://github.com/Smiiiles/marker-tools/releases/latest"><img src="https://img.shields.io/github/v/release/Smiiiles/marker-tools" alt="Latest release"></a>
+  <a href="https://github.com/Smiiiles/marker-tools/stargazers"><img src="https://img.shields.io/github/stars/Smiiiles/marker-tools" alt="GitHub stars"></a>
+  <a href="https://github.com/Smiiiles/marker-tools/commits/main"><img src="https://img.shields.io/github/last-commit/Smiiiles/marker-tools" alt="Last commit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Smiiiles/marker-tools" alt="License"></a>
+  <a href="https://ko-fi.com/smiiles"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
+</p>
 
 Local, open-source replacement for Mathpix's PDF-to-Markdown conversion. Everything runs on your own machine.
 
@@ -8,9 +16,9 @@ Local, open-source replacement for Mathpix's PDF-to-Markdown conversion. Everyth
 
 Versions: `marker-pdf 2.0.0`, `surya-ocr 0.22.1`, Python 3.12. Tested on Linux (HP OmniBook X Flip 14 on Nobara 44 KDE, HomeServer on Fedora 44) and macOS (MacBook Air M3, 8 GB). Windows has its own wrapper, see Windows.
 
-Written with Claude Opus 5.5 (Medium), by Smiles and Bruno. GPL-3.0, see `LICENSE`, the same license as `marker-pdf`. No model weights are included: Marker downloads them on the first run.
+No model weights are included: Marker downloads them on the first run.
 
-## Install
+## Installing it
 
 ### Quick install
 
@@ -117,7 +125,7 @@ Check:
 marker check
 ```
 
-## Usage
+## Using it
 
 `marker --help` lists every option with examples. The essentials:
 
@@ -534,3 +542,23 @@ Behavior:
 - Output still lands in `~/Downloads/Marker` (or `--out`) on the local machine. Nothing is kept on the shared folder.
 
 Known issue: in book mode with image folders the finished book is moved off the remote machine, so "finished parts are skipped on a rerun" doesn't carry over between remote runs.
+
+## A few notes
+
+- This is a side project, maintained when time allows. Bug reports and pull requests are welcome. If something breaks, say which OS, GPU and RAM you have, what kind of file it was (PDF, scan, image folder), and include the full terminal output. That helps a lot when trying to reproduce it.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to get started. Everyone taking part in the project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Support
+
+If it's useful to you, starring the repo or buying me a coffee on [Ko-fi](https://ko-fi.com/smiiles) helps keep it going.
+
+Questions, bugs or feature requests: open an [issue](https://github.com/Smiiiles/marker-tools/issues), or email [smiles.foil072@passinbox.com](mailto:smiles.foil072@passinbox.com).
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE), the same license as `marker-pdf`.
+
+Written with Claude Opus 5.5 (Medium), by Smiles and Bruno.
