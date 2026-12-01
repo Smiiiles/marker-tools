@@ -1,0 +1,59 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Collect assets
+        run: |
+          repo=${GITHUB_REPOSITORY#*/}
+          mkdir dist
+          for f in install.sh install.ps1; do
+            if [ -f "$f" ]; then cp "$f" dist/; fi
+          done
+          case "$repo" in
+            ark-inis)
+              for f in BaseDeviceProfiles/*/*/BaseDeviceProfiles.ini; do
+                IFS=/ read -r _ group variant _ <<< "$f"
+                cp "$f" "dist/BaseDeviceProfiles-$group-$variant.ini"
+              done
+              ;;
+            tdarr-plugins)
+              cp Tdarr_Plugin_*.js dist/
+              ;;
+            marker-tools)
+              ;;
+            *)
+              git archive --prefix="$repo/" -o "dist/$repo.tar.gz" HEAD
+              ;;
+          esac
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          ls -l dist
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+          elif [ -f .github/release-notes.md ]; then
+            gh release create "$tag" dist/* --title "$tag" --verify-tag --notes-file .github/release-notes.md
+          else
+            gh release create "$tag" dist/* --title "$tag" --verify-tag --generate-notes
+          fi

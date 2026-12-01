@@ -1,0 +1,22 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install ruff && pipx install shellcheck-py
+      - name: ShellCheck
+        run: |
+          { git ls-files '*.sh'; git ls-files | xargs grep -lIE '^#!.*\b(ba)?sh\b' -- || true; } | sort -u | xargs -r shellcheck -S error -e SC2148
+      - name: Ruff
+        run: |
+          { git ls-files '*.py'; git ls-files | xargs grep -lIE '^#!.*python' -- || true; } | sort -u | xargs -r ruff check --select E9,F63,F7,F82
