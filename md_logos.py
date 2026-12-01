@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from md_book import IMG_LINK, LOGO_MAX_DIFF, LOGO_MAX_RATIO_DIFF, LOGO_MIN_PAGES, copies, load_skip_refs, signature
+from md_book import IMG_LINK, LOGO_MAX_AREA, LOGO_MAX_DIFF, LOGO_MAX_RATIO_DIFF, LOGO_MIN_PAGES, copies, load_skip_refs, signature
 
 IMAGES = {".jpeg", ".jpg", ".png"}
 SMALL_PX = 300      # both sides under this: shape matching (logos, icons) instead of plain pixel difference
@@ -97,7 +97,9 @@ def find_logos(folder):
             print(f"   blank page: {img.name}")
             continue
         m = re.match(r"_page_(\d+)_", img.name)
-        items.append((img.name, m.group(1) if m else img.name, sig, ratio))
+        with Image.open(img) as im:
+            area = im.size[0] * im.size[1]
+        items.append((img.name, m.group(1) if m else img.name, sig, ratio, area))
     groups = []   # [first image's signature, its ratio, members]
     for it in items:
         for g in groups:
@@ -109,7 +111,7 @@ def find_logos(folder):
     drop = set(blanks)
     for g in groups:
         pages = {it[1] for it in g[2]}
-        if len(pages) >= LOGO_MIN_PAGES:
+        if len(pages) >= LOGO_MIN_PAGES and max(it[4] for it in g[2]) < LOGO_MAX_AREA:
             drop |= {it[0] for it in g[2]}
             print(f"   logo group: {len(g[2])} images on {len(pages)} pages: {', '.join(it[0] for it in g[2])}")
     for g in shape_groups(folder, items):
@@ -121,7 +123,7 @@ def find_logos(folder):
             drop |= {it[0] for it in g}
     refs = load_skip_refs()
     for it in items:
-        if it[0] not in drop and any(same(it[2], it[3], rs, r) for rs, r in refs):
+        if it[0] not in drop and any(same(it[2], it[3], rs, r) and copies(folder / it[0], rp) for rs, r, rp in refs):
             drop.add(it[0])
             print(f"   matches a sample in the skip folder: {it[0]}")
     return drop

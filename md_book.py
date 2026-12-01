@@ -37,6 +37,7 @@ else:
 LOGO_MAX_DIFF = 12          # mean gray difference (0-255) at 64x64, after cropping to content, to count as the same image
 LOGO_MAX_RATIO_DIFF = 0.08  # allowed relative difference in aspect ratio of the cropped content
 LOGO_MIN_PAGES = 3          # an image that repeats on at least this many different pages is a logo
+LOGO_MAX_AREA = 160_000     # logos are small: bigger images (slide graphs reused on several slides) never group as logos
 INK_MAX_DIFF = 40           # mean gray difference (0-255) on the drawn pixels at 128x128: second test before images group as a logo
 LOGO_MAX_SIZE_DIFF = 0.15   # copies of one logo are extracted at nearly the same pixel width (the height varies with the crop)
 
@@ -131,13 +132,13 @@ def signature(path):
 def load_skip_refs():
     if not SKIP_DIR.is_dir():
         return []
-    return [signature(f) for f in sorted(SKIP_DIR.iterdir()) if f.suffix.lower() in IMG_EXT]
+    return [(*signature(f), f) for f in sorted(SKIP_DIR.iterdir()) if f.suffix.lower() in IMG_EXT]
 
 
 def is_skipped(path, refs):
     sig, ratio = signature(path)
     return any(abs(ratio / r - 1) < LOGO_MAX_RATIO_DIFF and float(np.abs(sig - rs).mean()) < LOGO_MAX_DIFF
-               for rs, r in refs)
+               and copies(path, rp) for rs, r, rp in refs)
 
 
 @functools.lru_cache(maxsize=None)
