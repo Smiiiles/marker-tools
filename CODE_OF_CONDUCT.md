@@ -2,7 +2,7 @@
 
 Disagreements about code are welcome. Keep them respectful.
 
-Not okay here: harassment, personal attacks, or posting someone's private information without their permission.
+Not okay here: harassment or posting someone's private information without their permission.
 
 The maintainer may edit or remove comments, issues and pull requests that cross the line, and may block people who keep doing it.
 
