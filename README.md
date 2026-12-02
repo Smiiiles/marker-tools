@@ -543,9 +543,9 @@ Behavior:
 
 Known issue: in book mode with image folders the finished book is moved off the remote machine, so "finished parts are skipped on a rerun" doesn't carry over between remote runs.
 
-## A few notes
+## Notes
 
-- This is a side project, maintained when time allows. Bug reports and pull requests are welcome. If something breaks, say which OS, GPU and RAM you have, what kind of file it was (PDF, scan, image folder), and include the full terminal output. That helps a lot when trying to reproduce it.
+- Built for my own setup and fixed when I have time. Issues and pull requests are welcome. If something breaks, say which OS, GPU and RAM you have, what kind of file it was (PDF, scan, image folder), and include the full terminal output. That helps a lot when trying to reproduce it.
 
 ## Contributing
 
