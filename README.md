@@ -140,6 +140,12 @@ marker check
 py="$(pipx environment --value PIPX_LOCAL_VENVS)/marker-pdf/bin/python" && "$py" ~/.local/share/marker-tools/md_logos.py "/path/to/output/folder" --dry
 ```
 
+- Headings at the top of a page: Marker hides a page's top line when it looks like a running header, and a real heading that starts a page went with it. Page headers are now kept, and only a line that starts 3 or more pages (and at least 30% of them) is removed: the same text each time, or text whose number climbs page by page. A bold or large line from the PDF's text layer that is still missing from the Markdown is put back when it sits near the top of its page, and listed in a `[headings] WARNING` otherwise (labels inside figures show up there too). `--headers` (or `MD_HEADERS=1`) keeps every running header. To check an older conversion against its PDF:
+
+```bash
+py="$(pipx environment --value PIPX_LOCAL_VENVS)/marker-pdf/bin/python" && "$py" ~/.local/share/marker-tools/md_headers.py "/path/to/file.md" "/path/to/file.pdf"
+```
+
 - Rotation: every extracted image is read with tesseract in all four orientations and turned upright when it reads clearly better sideways or upside down (for example a book scanned turned 90 degrees). `MD_ROTATE=0` turns this off. Needs tesseract, see Install.
 - `[md-server] ... 30s` lines mean it is still working (`MD_HEARTBEAT=N` changes the interval, `0` turns it off).
 - Do not run `marker_single` directly. Surya then starts its own `llama-server` with 8 slots and a 98k context, which can exhaust memory on small machines, and the logo and list cleanup is skipped.
@@ -445,6 +451,16 @@ cp "$cfg" "$cfg.bak" && jq --arg c "$HOME/.local/bin/mdconv" --arg p "$PATH" '.m
 ```
 
 Restart the desktop app.
+
+### Windows
+
+The installer sets up LibreOffice and MarkItDown, and `marker repair` installs `mdconv.py` with the other scripts. The cache is `%LOCALAPPDATA%\marker\mdconv`. Quit the Claude desktop app first (also from the tray), then:
+
+```powershell
+marker setup-claude
+```
+
+It adds the `Read` hook to `~\.claude\settings.json` and the `to_markdown` server to the desktop app's config (the Store version's under `%LOCALAPPDATA%\Packages\Claude_*`, the classic one in `%APPDATA%\Claude`). Both files are backed up to `.bak` first, and rerunning it changes nothing. Audio, video and URLs need `transcribe`, which is not ported to Windows, so they are skipped there.
 
 ### Notes
 
