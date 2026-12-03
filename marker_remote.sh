@@ -196,6 +196,9 @@ wrapper options (remote mode, folders, PDF books):
                    convert each PDF and merge them into one .md, in natural
                    number order (name, name1, name2 ... name10); --dry shows the order
   --keep-logos     keep repeated logos (default: they are removed)
+  --handwriting    OCR with Chandra OCR 2 instead of Surya: much better at
+                   handwriting, slower (runs on the remote machine like any
+                   other job); --hw-pages 1-3,7 for only some pages
   --trash          move the source files to the trash after their .md was made
                    (only files that converted; never deletes anything outright)
   --chunks N       convert N pages at a time with a pause in between, for long
@@ -291,6 +294,8 @@ queue="${MARKER_QUEUE:-0}"
 qflag=0
 chunks=""
 pause=""
+hw=0
+hwpages=""
 dry=0
 mode=convert
 name=""
@@ -302,6 +307,8 @@ while [ $# -gt 0 ]; do
     --local) force_local=1 ;;
     -r|--recursive) rec=1 ;;
     --keep-logos) keep=1 ;;
+    --handwriting) hw=1 ;;
+    --hw-pages) [ $# -ge 2 ] || die "--hw-pages needs pages, e.g. 1-3,7"; hw=1; hwpages="$2"; shift ;;
     --trash) trash=1 ;;
     --md|--txt|--docx|--odt|--rtf|--html|--epub) fmts+=("${1#--}") ;;
     --format) [ $# -ge 2 ] || die "--format needs a list, e.g. docx,txt"; IFS=, read -ra fl <<< "$2"; fmts+=("${fl[@]}"); shift ;;
@@ -454,6 +461,28 @@ if [ -z "$chunks" ] && [ "${MD_AUTO_CHUNKS:-1}" != 0 ] && [ "$mode" = convert ] 
   fi
 fi
 [ -n "$pause" ] || pause=60
+if [ "$hw" = 1 ]; then
+  [ "$mode" = convert ] || die "--handwriting works on PDFs, not with book"
+  for f in "${files[@]}"; do
+    case "${f,,}" in *.pdf) ;; *) die "--handwriting only takes PDFs: $f" ;; esac
+  done
+  mkdir -p "$out"
+  for f in "${files[@]}"; do
+    abs="$(realpath "$f")"; base="$(basename "$abs" .pdf)"
+    if [ "$remote_ok" = 1 ]; then
+      new_job
+      cp -- "$abs" "$job/in/"
+      echo ">> Chandra (handwriting) on $SERVER: $base"
+      ssh -t "$SERVER" "\$HOME/.local/share/marker-tools/md_chandra.sh $(printf '%q' "$job/in/$(basename "$abs")") $(printf '%q' "$job/out") $(printf '%q' "$hwpages"); rc=\$?; chmod -R a+rwX $(printf '%q' "$job/out") 2>/dev/null; exit \$rc" || echo "marker: Chandra failed for $f" >&2
+      [ -d "$job/out/$base" ] && { rm -rf "${out:?}/$base"; cp -r "$job/out/$base" "$out/"; }
+      rm -rf "$job"; job=""
+    else
+      "$TOOLS/md_chandra.sh" "$abs" "$out" "$hwpages" || echo "marker: Chandra failed for $f" >&2
+    fi
+  done
+  echo ">> done: $out"
+  exit 0
+fi
 if [ -n "$chunks" ]; then
   [ "$mode" = convert ] || die "--chunks works on PDFs, not with book"
   [ ${#rest[@]} -eq 0 ] || die "--chunks does not take extra Marker options"
