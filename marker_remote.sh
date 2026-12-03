@@ -60,7 +60,7 @@ from pathlib import Path
 src = Path(sys.argv[1]).expanduser()
 home = Path.home()
 tools = home / ".local/share/marker-tools"
-names = ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py"]
+names = ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh"]
 found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in names if (src / n).is_file()}
 tools.mkdir(parents=True, exist_ok=True)
 for name in names:
@@ -98,7 +98,7 @@ do_check() {
 import re, sys
 from pathlib import Path
 src = Path(sys.argv[1])
-found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py"] if (src / n).is_file()}
+found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh"] if (src / n).is_file()}
 for name, code in found.items():
     p = Path(sys.argv[2]) / name
     if p.exists() and p.read_text(encoding="utf-8") != code + "\n":
