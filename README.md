@@ -198,14 +198,14 @@ Use a folder with at least as many pages as the largest slot count, keep the mac
 
 ### Handwriting bench
 
-`marker bench handwriting` picks the Chandra model and slot count for the converting machine. It reads the two pages in `bench/handwriting-sample.pdf` (made-up Swedish notes in four handwriting fonts on grid paper, no text layer; `bench/make_handwriting_sample.py` rebuilds them) with each quantization that fits in RAM (Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16), times seconds per page and scores the text against `bench/handwriting-sample.txt` (100 = every character right, Markdown and spacing ignored). The fastest model within 1 point of the best score wins, then 2 slots are tried with it. Each model downloads once (3 to 10 GB). Results are saved in `~/.cache/datalab/surya/md_hwbench.json`, so a stopped bench continues where it was.
+`marker bench handwriting` picks the Chandra model and slot count for the converting machine. It reads the three pages in `bench/handwriting-sample.pdf`: real phone photos of handwritten notebook pages from [GNHK](https://github.com/GoodNotes/GNHK-dataset) (Lee, Chung and Lee, ICDAR 2021, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with uneven light, ruled paper and ink showing through. They are English, since there is no open set of modern Swedish handwriting; `bench/make_handwriting_sample.py` rebuilds the PDF with each quantization that fits in RAM (Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16), times seconds per page and scores the text against `bench/handwriting-sample.txt` (100 = every character right, Markdown and spacing ignored). The fastest model within 1 point of the best score wins, then 2 slots are tried with it. Each model downloads once (3 to 10 GB). Results are saved in `~/.cache/datalab/surya/md_hwbench.json`, so a stopped bench continues where it was.
 
 ```bash
 marker bench handwriting
 marker bench handwriting my-notes.pdf my-notes.txt 3
 ```
 
-The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. Add the two printed lines (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) to `~/.config/marker/env` on the benchmarked machine. Chandra runs under `md_server.py` like Surya (`MD_SERVER_MODEL=chandra`, port `CHANDRA_PORT`, default 18766), so it gets the same crash restarts and memory cap; the Surya server is stopped first so the two never share the GPU.
+Your own handwriting is the better test, since a model can rank differently on Swedish. The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. Add the two printed lines (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) to `~/.config/marker/env` on the benchmarked machine. Chandra runs under `md_server.py` like Surya (`MD_SERVER_MODEL=chandra`, port `CHANDRA_PORT`, default 18766), so it gets the same crash restarts and memory cap; the Surya server is stopped first so the two never share the GPU.
 
 ## Large PDFs and low RAM
 

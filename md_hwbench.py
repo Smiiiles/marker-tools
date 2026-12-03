@@ -3,8 +3,8 @@
 md_hwbench.py - pick the Chandra model (quantization) and slot count for handwriting on THIS machine.
 
 usage: md_hwbench.py [SAMPLE.pdf ANSWERS.txt] [ROUNDS] [fresh]
-  SAMPLE   default: bench/handwriting-sample.pdf, two pages of made-up Swedish notes in handwriting
-           fonts with the exact text in bench/handwriting-sample.txt. Your own pages work too: a PDF
+  SAMPLE   default: bench/handwriting-sample.pdf, three real handwritten notebook pages (GNHK,
+           CC BY 4.0, English) with the text in bench/handwriting-sample.txt. Your own pages work too: a PDF
            plus a .txt with exactly what is written on them, line by line.
   ROUNDS   default 1. Accuracy barely moves between rounds (temperature 0), speed does: 3 before
            trusting a speed difference under ~10%.

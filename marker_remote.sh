@@ -80,6 +80,7 @@ if bench.is_dir():
     for f in bench.iterdir():
         if f.is_file() and f.suffix in (".pdf", ".txt", ".py"):
             (tools / "bench" / f.name).write_bytes(f.read_bytes())
+            print("wrote", tools / "bench" / f.name)
 link = home / ".local/bin/marker"
 link.parent.mkdir(parents=True, exist_ok=True)
 if link.is_symlink() or link.exists():
