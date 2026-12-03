@@ -100,7 +100,7 @@ while [ $# -gt 0 ]; do
     --no-pages) export MD_PAGES=0 ;;
     --first-page) [ $# -ge 2 ] && [[ "$2" =~ ^[0-9]+$ ]] || die "--first-page needs a page number"; export MD_FIRST_PAGE="$2"; file_opts=1; shift ;;
     --no-images) flags+=(--MarkdownRenderer_extract_images False); file_opts=1 ;;
-    --headers) flags+=(--MarkdownRenderer_keep_pageheader_in_output --MarkdownRenderer_keep_pagefooter_in_output); file_opts=1 ;;
+    --headers) export MD_HEADERS=1; flags+=(--keep_pagefooter_in_output); file_opts=1 ;;
     --out) [ $# -ge 2 ] || die "--out needs a folder"; out="$2"; file_opts=1; shift ;;
     --name) [ $# -ge 2 ] || die "--name needs a name"; name="$2"; shift ;;
     --dry) dry=1 ;;

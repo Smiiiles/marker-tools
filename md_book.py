@@ -29,6 +29,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import md_headers
+
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 if os.name == "nt":
     SKIP_DIR = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "marker" / "skip"
@@ -560,7 +562,7 @@ def merge(parts, root, work, refs):
                 shutil.copy2(img, root / f"c{n}{img.name}")   # prefix avoids name clashes between parts
                 keep.add(img.name)
 
-        raw = (src / f"{n}.md").read_text(encoding="utf-8")
+        raw = md_headers.fix((src / f"{n}.md").read_text(encoding="utf-8"))
         imgs = part_pages(d, work, n)
         raw = page_marks(raw, lambda i: name_page(imgs[i].stem) if i < len(imgs) else None)
         raw, texted = textify_strips(raw, src, drop, work, n)
@@ -637,7 +639,7 @@ def main():
             if force_ocr:
                 cmd.append("--force_ocr")
             if os.environ.get("MD_PAGES", "1") != "0":
-                cmd.append("--MarkdownRenderer_paginate_output")
+                cmd += ["--MarkdownRenderer_paginate_output", "--keep_pageheader_in_output"]
             subprocess.run(cmd, check=True)
             (work / "out" / n / f"{n}_meta.json").unlink(missing_ok=True)
     finally:

@@ -98,7 +98,7 @@ while start < pages:
     if force_ocr:
         args.append("--force_ocr")
     if os.environ.get("MD_PAGES", "1") != "0":
-        args.append("--MarkdownRenderer_paginate_output")
+        args += ["--MarkdownRenderer_paginate_output", "--keep_pageheader_in_output"]
     cmd.params[:] = orig_params
     with cmd.make_context("marker_single", args) as ctx:
         cmd.invoke(ctx)
@@ -139,6 +139,7 @@ merged="$final/$base.md"
 import glob, os, sys
 sys.path.insert(0, sys.argv[1])
 from md_book import PAGE_SEP, page_label_fn, page_marks
+import md_headers
 pdf, chunks, merged = sys.argv[2:5]
 first = os.environ.get("MD_FIRST_PAGE")
 fn = page_label_fn(pdf, int(first) if first else None)
@@ -149,8 +150,9 @@ for d in sorted(glob.glob(os.path.join(chunks, "c_*"))):
     start = int(os.path.basename(d)[2:])
     ids = [int(x) for x in PAGE_SEP.findall(text)]
     shift = start if ids and min(ids) < start else 0
-    out.append(page_marks(text, lambda i: fn(i + shift)))
-open(merged, "w", encoding="utf-8").write("\n\n".join(out) + "\n\n")
+    out.append(PAGE_SEP.sub(lambda m: "{%d}%s" % (int(m.group(1)) + shift, "-" * 48), text))
+text = md_headers.fix("\n\n".join(out), pdf)
+open(merged, "w", encoding="utf-8").write(page_marks(text, fn) + "\n\n")
 PY
 
 #fix text glued to a closing $$ at chunk borders
