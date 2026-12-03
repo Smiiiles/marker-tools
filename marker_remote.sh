@@ -200,7 +200,10 @@ wrapper options (remote mode, folders, PDF books):
                    handwriting, slower (runs on the remote machine like any
                    other job); --hw-pages 1-3,7 for only some pages. Split or
                    misread Swedish words are repaired afterwards against a word
-                   list and your own notes (md_svfix.py, MD_SVFIX=0 turns it off)
+                   list and your own notes (md_svfix.py, MD_SVFIX=0 turns it off).
+                   Without the flag, PDF pages with no text layer where Surya read
+                   mostly non-words are found and re-read with Chandra on their own
+                   (md_hw.py; MD_AUTO_HW=0 off, MD_AUTO_HW=dry only lists them)
   --trash          move the source files to the trash after their .md was made
                    (only files that converted; never deletes anything outright)
   --chunks N       convert N pages at a time with a pause in between, for long
@@ -565,12 +568,37 @@ safe_stem() {
   printf '%s' "${s:-file}"
 }
 
+# Handwritten pages (no text layer, Surya read gibberish) get a second reading with Chandra, spliced in.
+# MD_AUTO_HW=0 turns this off, MD_AUTO_HW=dry only reports the pages.
+hw_auto() {
+  local src="$1" md="$2" pages tmp
+  [ "${MD_AUTO_HW:-1}" != 0 ] && [ "$hw" = 0 ] || return 0
+  case "${src,,}" in *.pdf) ;; *) return 0 ;; esac
+  command -v pdftotext >/dev/null || return 0
+  pages="$(python3 "$TOOLS/md_hw.py" check "$md" "$src" 2>/dev/null)" || return 0
+  [ -n "$pages" ] || return 0
+  echo ">> handwritten pages in $(basename "$src"): $pages"
+  [ "${MD_AUTO_HW:-1}" = dry ] && return 0
+  tmp="$(mktemp -d "$HOME/.cache/marker-hw.XXXXXX")"
+  if [ "$remote_ok" = 1 ]; then
+    new_job
+    cp -- "$src" "$job/in/"
+    ssh -t "$SERVER" "MD_CHANDRA_SPLIT=1 \$HOME/.local/share/marker-tools/md_chandra.sh $(printf '%q' "$job/in/$(basename "$src")") $(printf '%q' "$job/out") $(printf '%q' "$pages"); rc=\$?; chmod -R a+rwX $(printf '%q' "$job/out") 2>/dev/null; exit \$rc" || echo "marker: Chandra failed, keeping Surya's reading" >&2
+    cp -r "$job/out/." "$tmp/" 2>/dev/null || true
+    rm -rf "$job"; job=""
+  else
+    MD_CHANDRA_SPLIT=1 "$TOOLS/md_chandra.sh" "$src" "$tmp" "$pages" || echo "marker: Chandra failed, keeping Surya's reading" >&2
+  fi
+  python3 "$TOOLS/md_hw.py" splice "$md" "$tmp" || echo "marker: splice failed, keeping Surya's reading" >&2
+  rm -rf "$tmp"
+}
+
 if [ "$mode" = convert ]; then
   convert_to "$out" "${files[@]}" || true
   for f in "${files[@]}"; do
     stem="$(basename "${f%.*}")"
     [ -f "$out/$stem/$stem.md" ] || stem="$(safe_stem "$stem")"
-    if [ -f "$out/$stem/$stem.md" ]; then mds+=("$out/$stem/$stem.md"); done_src+=("$f"); else echo "marker: no output for $f" >&2; fi
+    if [ -f "$out/$stem/$stem.md" ]; then hw_auto "$f" "$out/$stem/$stem.md"; mds+=("$out/$stem/$stem.md"); done_src+=("$f"); else echo "marker: no output for $f" >&2; fi
   done
   finish
   echo ">> done: $out"
