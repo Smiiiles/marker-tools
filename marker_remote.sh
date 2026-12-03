@@ -60,7 +60,7 @@ from pathlib import Path
 src = Path(sys.argv[1]).expanduser()
 home = Path.home()
 tools = home / ".local/share/marker-tools"
-names = ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh", "md_svfix.py"]
+names = sorted(f.name for f in src.iterdir() if re.fullmatch(r"(marker_.+\.sh|md_.+\.(py|sh))", f.name))
 found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in names if (src / n).is_file()}
 tools.mkdir(parents=True, exist_ok=True)
 for name in names:
