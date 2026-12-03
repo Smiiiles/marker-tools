@@ -43,7 +43,7 @@ do_update() {
   "$(venv_py)" "$TOOLS/md_server.py" stop >/dev/null 2>&1 || true
   if [ "${1:-}" != --here ] && [ -n "$SERVER" ] && ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" true 2>/dev/null; then
     echo ">> updating $SERVER too"
-    ssh -t "$SERVER" "$(printf '%q' "$RBIN") update --here" || echo "update on $SERVER failed: run marker update there"
+    ssh -t "$SERVER" "\$HOME/.local/share/marker-tools/marker_remote.sh update --here" || echo "update on $SERVER failed: run marker update there"
   fi
 }
 venv_py() {
