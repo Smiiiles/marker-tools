@@ -22,7 +22,6 @@ Every pull request is reviewed before merging. Changes get extra attention when 
 - the installers, especially pinned versions and what they download
 - remote mode: SSH, the shared folder and file permissions
 - anything that deletes or moves files
-- the mdconv cache and Claude hooks
 
 If your change touches any of these, say so in the pull request and explain why it's needed.
 
