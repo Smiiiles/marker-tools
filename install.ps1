@@ -1,7 +1,7 @@
 # marker-tools installer for Windows 10/11 x64 with an NVIDIA GPU (driver 580+). Run in a normal (not admin) PowerShell:
 #   irm https://github.com/Smiiiles/marker-tools/releases/latest/download/install.ps1 | iex
 # Installs Python 3.12, pipx, marker-pdf 2.0.0 + surya-ocr 0.22.1, CUDA 13.0 PyTorch, llama.cpp b12084 (CUDA 13),
-# Tesseract, pandoc and git, clones the repo to ~\.local\src\marker-tools and runs marker repair. Safe to rerun.
+# Tesseract, pandoc, LibreOffice, MarkItDown and git, clones the repo to ~\.local\src\marker-tools and runs marker repair. Safe to rerun.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $repo = "Smiiiles/marker-tools"
@@ -23,11 +23,12 @@ if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { throw "only Windows x64 is suppor
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "winget is missing: install App Installer from the Microsoft Store" }
 if (-not (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) { Write-Warning "no NVIDIA GPU found. This setup uses CUDA; without it Marker runs on the CPU and llama-server will not start. Use --server mode instead (see README)." }
 
-Say "installing Python 3.12, git, Tesseract and pandoc"
+Say "installing Python 3.12, git, Tesseract, pandoc and LibreOffice"
 Install-Pkg Python.Python.3.12 { try { py -3.12 -c "0" 2>$null; $LASTEXITCODE -eq 0 } catch { $false } }
 Install-Pkg Git.Git { Get-Command git -ErrorAction SilentlyContinue }
 Install-Pkg UB-Mannheim.TesseractOCR { (Get-Command tesseract -ErrorAction SilentlyContinue) -or (Test-Path "$env:ProgramFiles\Tesseract-OCR\tesseract.exe") }
 Install-Pkg JohnMacFarlane.Pandoc { Get-Command pandoc -ErrorAction SilentlyContinue }
+Install-Pkg TheDocumentFoundation.LibreOffice { (Get-Command soffice -ErrorAction SilentlyContinue) -or (Test-Path "$env:ProgramFiles\LibreOffice\program\soffice.exe") }
 Refresh-Path
 
 py -3.12 -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pipx') is None)"
@@ -46,6 +47,13 @@ if (Test-Path $vpy) {
     Run py -3.12 -m pipx runpip marker-pdf install --force-reinstall --no-deps torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
     Run py -3.12 -m pipx runpip marker-pdf install --force-reinstall --no-deps torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu130
     Run py -3.12 -m pipx runpip marker-pdf check
+}
+
+if ((Get-Command markitdown -ErrorAction SilentlyContinue) -or (Test-Path "$HOME\.local\bin\markitdown.exe")) {
+    Say "markitdown already installed"
+} else {
+    Say "installing markitdown (docx, xlsx, epub ... for mdconv)"
+    Run py -3.12 -m pipx install "markitdown[all]"
 }
 
 $cur = $null
@@ -82,3 +90,4 @@ Say "running marker repair"
 & $vpy "$src\marker_win.py" repair
 if ($LASTEXITCODE -ne 0) { Say "marker check reported problems, see the FAIL lines above" }
 Say "done. Open a new PowerShell window, then: marker FILE.pdf"
+Say "auto-convert in Claude: quit the Claude app, then run: marker setup-claude"

@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-import hashlib, json, os, re, shutil, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 BIN = Path.home() / ".local/bin"
-CACHE = Path.home() / ".cache/mdconv"
+if os.name == "nt":   # Windows: marker_win.py runs with the same marker-pdf python as this script
+    LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "marker"
+    CACHE = LOCAL / "mdconv"
+    MARKER = [sys.executable, LOCAL / "tools/marker_win.py"]
+    SOFFICE = Path(os.environ.get("ProgramFiles") or r"C:\Program Files") / "LibreOffice/program/soffice.exe"
+else:
+    CACHE = Path.home() / ".cache/mdconv"
+    MARKER = [BIN / "marker"]
+    SOFFICE = Path("soffice")
 IMAGE = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 OFFICE = {".docx", ".xlsx", ".xls", ".epub", ".msg", ".html", ".htm", ".zip"}
 SLIDES = {".pptx", ".ppt", ".odp"}
@@ -11,6 +19,10 @@ MEDIA = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus", ".aac", ".mp4", ".mkv
 HOOK = OFFICE | SLIDES | MEDIA | {".pdf"}
 ALL = HOOK | IMAGE
 
+
+
+def which(name, fallback):
+    return shutil.which(name, path=os.pathsep.join([str(BIN), os.environ.get("PATH", "")])) or fallback
 
 
 def run(cmd, log):
@@ -21,10 +33,13 @@ def transcript(target, d):
     md = d / "transcript.md"
     if md.exists():
         return md
+    tr = which("transcribe", None)
+    if tr is None:
+        return None
     d.mkdir(parents=True, exist_ok=True)
-    with open(d / "log.txt", "w") as log:
-        run(["transcribe", target], log)
-    m = re.findall(r"done: (.+?\.md) \(", (d / "log.txt").read_text())
+    with open(d / "log.txt", "w", encoding="utf-8", errors="replace") as log:
+        run([tr, target], log)
+    m = re.findall(r"done: (.+?\.md) \(", (d / "log.txt").read_text(encoding="utf-8", errors="replace"))
     if not m:
         return None
     shutil.copy(m[-1], md)
@@ -47,16 +62,17 @@ def convert(path, exts=ALL):
     if ext in MEDIA:
         return transcript(src, d)
     d.mkdir(parents=True, exist_ok=True)
-    with open(d / "log.txt", "w") as log:
+    with open(d / "log.txt", "w", encoding="utf-8", errors="replace") as log:
         if ext in OFFICE:
-            run([BIN / "markitdown", src, "-o", md], log)
+            run([which("markitdown", BIN / "markitdown"), src, "-o", md], log)
             return md if md.exists() else None
         if ext in SLIDES:
-            run(["soffice", "-env:UserInstallation=file:///tmp/mdconv-lo", "--headless", "--convert-to", "pdf", "--outdir", d, src], log)
+            lo = (Path(tempfile.gettempdir()) / "mdconv-lo").as_uri()
+            run([which("soffice", SOFFICE), f"-env:UserInstallation={lo}", "--headless", "--convert-to", "pdf", "--outdir", d, src], log)
             src = d / (src.stem + ".pdf")
             if not src.exists():
                 return None
-        run([BIN / "marker", "--out", d, src], log)
+        run([*MARKER, "--out", d, src], log)
     return next(d.glob("*/*.md"), None)
 
 
@@ -98,7 +114,7 @@ def mcp():
                 md = convert(p)
             except Exception:
                 md = None
-            text = md.read_text(errors="replace") if md else f"Could not convert {p}"
+            text = md.read_text(encoding="utf-8", errors="replace") if md else f"Could not convert {p}"
             res = {"content": [{"type": "text", "text": text}], "isError": md is None}
         elif m == "ping":
             res = {}
@@ -109,6 +125,8 @@ def mcp():
 
 
 if __name__ == "__main__":
+    for f in (sys.stdin, sys.stdout):
+        f.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
     if a == ["--hook"]:
         hook()
