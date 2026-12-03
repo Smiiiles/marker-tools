@@ -24,6 +24,10 @@ HOME = Path.home()
 CACHE = HOME / ".cache" / "marker-tools"
 FREQ_URL = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt"
 WORD = re.compile(r"[A-Za-zÅÄÖåäöÉé]+")
+# Chandra describes figures in English: lines that read as English are left alone
+EN = set("the a an and of to in is are on at by with for from between above below left right this that which "
+         "shows represents represent line curve curves axis graph area areas price quantity demand supply "
+         "labeled divided into horizontal vertical upward downward sloping".split())
 PROTECT = re.compile(r"(\$\$.*?\$\$|\$[^$]*\$|`[^`]*`|!\[[^\]]*\]\([^)]*\)|<[^>]+>|\[[^\]]*\]\([^)]*\))", re.S)
 
 
@@ -148,7 +152,7 @@ def fix_text(seg, known, dom, gen, log):
         w = t.group()
         lw = w.lower()
         if len(lw) >= 5 and lw not in known:
-            c = dom.best(lw, 2 if len(lw) >= 7 else 1) or (gen.best(lw, 1) if gen else None)
+            c = dom.best(lw, 2 if len(lw) >= 7 else 1) or (gen.best(lw, 1) if gen and len(lw) >= 6 else None)
             if c and c != lw:
                 repl.append((t.start(), t.end(), cap_like(w, c)))
         i += 1
@@ -164,6 +168,10 @@ def fix_file(path, known, dom, gen):
     log, out = [], []
     for line in text.split("\n"):
         if line.lstrip().startswith(("![", "|", "```", "<")) or re.fullmatch(r"\s*[-|: ]+\s*", line):
+            out.append(line)
+            continue
+        words = [w.lower() for w in WORD.findall(line)]
+        if words and sum(w in EN for w in words) >= max(2, len(words) // 5):
             out.append(line)
             continue
         parts = PROTECT.split(line)
