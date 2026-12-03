@@ -25,7 +25,7 @@ TOOLS = Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local") / "ma
 CONFIG = Path(os.environ.get("APPDATA") or HOME / "AppData" / "Roaming") / "marker"
 SRV = TOOLS / "md_server.py"
 PY = sys.executable
-NAMES = ["marker_win.py", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py"]
+NAMES = ["marker_win.py", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "mdconv.py"]
 MEDIA = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 FORMATS = ("md", "txt", "docx", "odt", "rtf", "html", "epub")
 FENCE = "`" * 3
@@ -54,6 +54,7 @@ usage:
   marker [--server] book [--name NAME] [--dry] FOLDER|PDF ...
   marker [--server] bench [FOLDER|sample] [SLOTS] [ROUNDS] [fresh]
   marker check | repair
+  marker setup-claude                         auto-convert in Claude: Read hook + to_markdown MCP server
 
 options:
   --server         run on the Linux machine (MARKER_REMOTE=1 makes it the default, --local undoes it)
@@ -147,6 +148,47 @@ def repair():
     return subprocess.run([PY, str(TOOLS / "marker_win.py"), "check"]).returncode
 
 
+def json_edit(path, change):
+    text = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    data = json.loads(text) if text.strip() else {}
+    if text:
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
+    change(data)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print("wrote", path)
+
+
+def setup_claude():
+    """mdconv in Claude: the Read hook for Claude Code and the to_markdown MCP server for the desktop app
+    (Store version in %LOCALAPPDATA%\\Packages, the classic one in %APPDATA%\\Claude). Safe to rerun."""
+    tool = TOOLS / "mdconv.py"
+    if not tool.is_file():
+        die("mdconv.py is missing: run marker repair first")
+    cmd = f'"{Path(PY).as_posix()}" "{tool.as_posix()}" --hook'   # Claude Code runs hooks in Git Bash
+
+    def hook(data):
+        pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
+        pre[:] = [h for h in pre if not any("mdconv" in x.get("command", "") for x in h.get("hooks", []))]
+        pre.append({"matcher": "Read", "hooks": [{"type": "command", "command": cmd, "timeout": 1800}]})
+
+    def mcp(data):
+        data.setdefault("mcpServers", {})["mdconv"] = {"command": PY, "args": [str(tool), "--mcp"]}
+
+    json_edit(HOME / ".claude" / "settings.json", hook)
+    local = Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local")
+    apps = sorted(local.glob("Packages/Claude_*/LocalCache/Roaming/Claude"))
+    classic = CONFIG.parent / "Claude"
+    if classic.is_dir():
+        apps.append(classic)
+    if not apps:
+        print("Claude desktop app not found: only the Claude Code hook is set up")
+    for d in apps:
+        json_edit(d / "claude_desktop_config.json", mcp)
+    print("restart Claude to load it")
+    return 0
+
+
 def check():
     fail = []
 
@@ -225,6 +267,11 @@ def check():
         ok("tesseract found (image rotation)")
     else:
         warn("tesseract not installed: images are not turned upright")
+    st = HOME / ".claude" / "settings.json"
+    if st.is_file() and "mdconv" in st.read_text(encoding="utf-8-sig"):
+        ok("mdconv Read hook in Claude Code")
+    else:
+        print("  info  mdconv not set up in Claude (marker setup-claude)")
     if shutil.which("pandoc"):
         ok("pandoc found (--docx, --txt ...)")
     else:
@@ -624,7 +671,8 @@ def parse(argv):
             o.mflags += ["--MarkdownRenderer_extract_images", "False"]
             o.fwd.append(a)
         elif a == "--headers":
-            o.mflags += ["--MarkdownRenderer_keep_pageheader_in_output", "--MarkdownRenderer_keep_pagefooter_in_output"]
+            os.environ["MD_HEADERS"] = "1"
+            o.mflags += ["--keep_pagefooter_in_output"]
             o.fwd.append(a)
         elif a == "--out":
             o.out = Path(val()).expanduser()
@@ -676,6 +724,8 @@ def main(argv):
         return repair()
     if argv[0] == "check":
         return check()
+    if argv[0] == "setup-claude":
+        return setup_claude()
     if md_server is None:
         die(f"{SRV} is missing: run marker_win.py repair")
     server = os.environ.get("MARKER_REMOTE") == "1"
