@@ -43,7 +43,7 @@ done
 curl -fs "http://127.0.0.1:$port/health" >/dev/null || die "Chandra server not ready, see $log"
 grep -m 3 -iE "offloaded|using device|ggml_vulkan: [0-9]" "$log" | sed "s/^/>> /" || true
 echo ">> server ready, OCR with Chandra${pages:+ (pages $pages)}"
-zero=""   # chandra counts pages from 0, users and Marker from 1
+zero=""   # chandra 0.3 counts pages from 1, like Marker
 if [ -n "$pages" ]; then
   list=()
   IFS=, read -ra parts <<< "$pages"
@@ -52,17 +52,20 @@ if [ -n "$pages" ]; then
     elif [[ "$r" =~ ^[0-9]+$ ]]; then list+=("$r")
     else die "bad page list: $pages"; fi
   done
-  for i in "${list[@]}"; do [ "$i" -ge 1 ] || die "pages count from 1: $pages"; zero+="${zero:+,}$((i - 1))"; done
+  for i in "${list[@]}"; do [ "$i" -ge 1 ] || die "pages count from 1: $pages"; zero+="${zero:+,}$i"; done
 fi
 api=(--method vllm --vllm-api-base "http://127.0.0.1:$port/v1" --vllm-model-name chandra)
 if [ "${MD_CHANDRA_SPLIT:-0}" = 1 ] && [ -n "$pages" ]; then
   for i in "${list[@]}"; do
     echo ">> page $i"
-    chandra "$pdf" "$out/p$i" "${api[@]}" --page-range "$((i - 1))"
+    chandra "$pdf" "$out/p$i" "${api[@]}" --page-range "$i"
+    ls "$out/p$i"/*/*.md >/dev/null 2>&1 || echo "md_chandra: no output for page $i" >&2
   done
 else
   args=("$pdf" "$out" "${api[@]}")
   [ -n "$zero" ] && args+=(--page-range "$zero")
   chandra "${args[@]}"
+  stem="$(basename "$pdf" .pdf)"
+  [ -s "$out/$stem/$stem.md" ] || die "chandra wrote no Markdown for $pdf (see the error above)"
 fi
 echo ">> done: $out"
