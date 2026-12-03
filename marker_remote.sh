@@ -74,6 +74,12 @@ for name in names:
     os.chmod(tmp, 0o755 if dest.suffix in ("", ".sh") else 0o644)
     os.replace(tmp, dest)
     print("wrote", dest)
+bench = src / "bench"
+if bench.is_dir():
+    (tools / "bench").mkdir(exist_ok=True)
+    for f in bench.iterdir():
+        if f.is_file() and f.suffix in (".pdf", ".txt", ".py"):
+            (tools / "bench" / f.name).write_bytes(f.read_bytes())
 link = home / ".local/bin/marker"
 link.parent.mkdir(parents=True, exist_ok=True)
 if link.is_symlink() or link.exists():
@@ -243,6 +249,25 @@ case "${1:-}" in
   --marker-help) exec "$LOCAL" "$@" ;;
   bench)
     shift
+    if [ "${1:-}" = handwriting ]; then
+      shift
+      hw=()
+      if [ $# -ge 2 ] && [ -f "$1" ] && [ -f "$2" ]; then hw=("$(realpath "$1")" "$(realpath "$2")"); shift 2; fi
+      if [ "${MARKER_LOCAL:-0}" = 1 ] || [ -z "$SERVER" ]; then
+        exec "$(venv_py)" "$TOOLS/md_hwbench.py" "${hw[@]}" "$@"
+      fi
+      [ -n "$SHARE" ] && share_ok && ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" true 2>/dev/null \
+        || die "$SERVER or $SHARE is not reachable, so this would benchmark the wrong machine. For this machine: marker --local bench handwriting"
+      if [ ${#hw[@]} = 2 ]; then
+        bjob="$SHARE/.marker/hwbench-$(date +%Y%m%d-%H%M%S)-$$"
+        trap 'rm -rf "$bjob"' EXIT
+        mkdir -p "$bjob"; cp "${hw[0]}" "${hw[1]}" "$bjob/"
+        hw=("$bjob/$(basename "${hw[0]}")" "$bjob/$(basename "${hw[1]}")")
+      fi
+      echo ">> benchmarking handwriting on $SERVER (marker --local bench handwriting benchmarks this machine)"
+      ssh -t "$SERVER" 'p=$(pipx environment --value PIPX_LOCAL_VENVS 2>/dev/null || echo ~/.local/share/pipx/venvs); exec "$p/marker-pdf/bin/python" ~/.local/share/marker-tools/md_hwbench.py '"$(printf '%q ' "${hw[@]}" "$@")"
+      exit $? 
+    fi
     if [ $# -eq 0 ] || [ "$1" = sample ] || [[ "$1" =~ ^[0-9,]+$ ]]; then
       [ "${1:-}" = sample ] && shift
       dir="$(bench_sample)"

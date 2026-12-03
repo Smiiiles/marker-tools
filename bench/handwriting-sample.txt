@@ -1,0 +1,27 @@
+Utbud och efterfrågan
+Efterfrågekurvan visar hur mycket
+konsumenterna vill köpa till varje pris.
+Utbudskurvan visar hur mycket
+företagen vill sälja till varje pris.
+Jämvikt
+I jämvikt är utbud lika med efterfrågan.
+Jämviktspris p* = 40 kr
+Jämviktskvantitet q* = 1200 st
+Konsumentöverskott
+Betalningsvilja minus pris, summerat
+över alla köpare: KÖ = 0,5 · 1200 · 20
+KÖ = 12 000 kr
+Välfärd = KÖ + PÖ, störst i jämvikten.
+Skatt på en marknad
+En punktskatt t lägger en kil mellan
+konsumentpris och producentpris.
+Konsumentpris = producentpris + t
+Med t = 6 kr blir kvantiteten lägre.
+Skattebördans fördelning
+Den sida av marknaden som är minst
+priskänslig bär störst del av skatten.
+Skatteintäkt = t · q = 6 · 900 = 5 400 kr
+Allokeringsförlust
+Byten som inte längre blir av ger en
+välfärdsförlust, triangeln mellan kurvorna.
+Förlust = 0,5 · 6 · 300 = 900 kr
