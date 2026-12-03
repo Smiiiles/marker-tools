@@ -11,6 +11,7 @@
 Local, open-source replacement for Mathpix's PDF-to-Markdown conversion. Everything runs on your own machine.
 
 - `marker update` pulls the repo, reinstalls the scripts and upgrades marker-pdf and surya-ocr, on this machine and the remote one. The OCR model follows the installed surya (Surya 2.5 at the time of writing), and `marker` says once a day when a newer release is out.
+- `marker --handwriting FILE.pdf` reads handwritten pages with Chandra OCR 2 instead of Surya (on the remote machine, `--hw-pages 1-3,7` for some pages). Needs `pipx install chandra-ocr` on the machine that converts; the model (~6 GB) downloads on first use and llama.cpp fits as many layers as the GPU holds. Afterwards `md_svfix.py` repairs split or misread Swedish words against a frequency list, `~/.config/marker/lexicon.txt` and the words in your other converted notes, and logs every change to `<name>_svfix.log`.
 - `marker FILE ...` converts PDFs and images. `marker book FOLDER ...` merges folders of page images (a scanned book) into one ordered Markdown file. `marker bench` finds the best slot count for a machine.
 - `md_server.py` starts and supervises the `llama-server` that Surya needs, sized to the machine's RAM. Every conversion runs through it.
 - After every conversion, doubled list markers are cleaned up and repeated logos are removed (`md_logos.py`).
