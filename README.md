@@ -196,6 +196,17 @@ Use a folder with at least as many pages as the largest slot count, keep the mac
 | MacBook Air M3, 8 GB, macOS | not set (tier gives 2), not benchmarked |
 | Smiles' PC, Ryzen 7 7800X3D, 32 GB, RTX 5070 Ti, Windows 11 | 12 |
 
+### Handwriting bench
+
+`marker bench handwriting` picks the Chandra model and slot count for the converting machine. It reads the two pages in `bench/handwriting-sample.pdf` (made-up Swedish notes in four handwriting fonts on grid paper, no text layer; `bench/make_handwriting_sample.py` rebuilds them) with each quantization that fits in RAM (Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16), times seconds per page and scores the text against `bench/handwriting-sample.txt` (100 = every character right, Markdown and spacing ignored). The fastest model within 1 point of the best score wins, then 2 slots are tried with it. Each model downloads once (3 to 10 GB). Results are saved in `~/.cache/datalab/surya/md_hwbench.json`, so a stopped bench continues where it was.
+
+```bash
+marker bench handwriting
+marker bench handwriting my-notes.pdf my-notes.txt 3
+```
+
+The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. Add the two printed lines (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) to `~/.config/marker/env` on the benchmarked machine. Chandra runs under `md_server.py` like Surya (`MD_SERVER_MODEL=chandra`, port `CHANDRA_PORT`, default 18766), so it gets the same crash restarts and memory cap; the Surya server is stopped first so the two never share the GPU.
+
 ## Large PDFs and low RAM
 
 With OCR, an 8 GB machine can run out of memory on long PDFs (heavy swapping, very hot, slow). `--chunks` converts a few pages at a time with a cooldown between chunks, resumes after an abort (rerun the same command), merges in page order, collects the images, strips logos and checks every image link:

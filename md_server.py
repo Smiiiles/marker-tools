@@ -25,6 +25,10 @@ Environment (all optional):
   MD_HEADERS=1            keep running page headers (by default only real headings at the top of a page stay)
   MD_FIRST_PAGE=N         number a PDF's pages from N instead of its own page labels
   MD_PORT=18765
+  MD_SERVER_MODEL=chandra serve Chandra OCR 2 (handwriting) instead of Surya: own port (CHANDRA_PORT, 18766),
+                          state and log; CHANDRA_GGUF_REPO / _MODEL_FILE / _MMPROJ_FILE pick the model,
+                          CHANDRA_PARALLEL the slots (default 1), CHANDRA_CTX the context per slot (16384),
+                          CHANDRA_NGL forces GPU layers (default: llama.cpp fits them to free VRAM)
 """
 import json
 import os
@@ -47,6 +51,22 @@ try:   # follow whatever model the installed surya expects, so upgrading surya-o
 except Exception:
     _DEF = ("datalab-to/surya-ocr-2.5", "datalab-to/surya-ocr-2.5-gguf", "surya-2.5.gguf", "surya-2.5-mmproj.gguf")
 ALIAS = os.environ.get("SURYA_MODEL_CHECKPOINT", _DEF[0])   # surya refuses to attach if the model name differs
+CHANDRA_DEF = ("prithivMLmods/chandra-ocr-2-GGUF", "chandra-ocr-2.Q8_0.gguf", "chandra-ocr-2.mmproj-f16.gguf")
+PROFILE = "surya"
+
+
+def apply_profile():
+    """MD_SERVER_MODEL=chandra switches every per-server setting to the Chandra server."""
+    global PROFILE, PORT, BASE, ALIAS, STATE_FILE, LOG_FILE
+    PROFILE = os.environ.get("MD_SERVER_MODEL", "surya")
+    if PROFILE == "chandra":
+        PORT = int(os.environ.get("CHANDRA_PORT", "18766"))
+        BASE = f"http://{HOST}:{PORT}"
+        ALIAS = "chandra"
+        STATE_FILE = STATE_DIR / "md_server_chandra.json"
+        LOG_FILE = STATE_DIR / "md_server_chandra.log"
+
+
 def config_dir():
     if os.name == "nt":
         return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "marker"
@@ -114,6 +134,8 @@ def memory_gb():
 
 
 def choose_parallel():
+    if PROFILE == "chandra":   # one page needs a lot of context and compute: md_bench.py handwriting picks this
+        return max(1, int(os.environ.get("CHANDRA_PARALLEL", "1")))
     if os.environ.get("MD_PARALLEL"):
         return max(1, int(os.environ["MD_PARALLEL"]))
     total, _ = memory_gb()
@@ -196,13 +218,18 @@ def find_binary():
 
 
 def gguf_paths():
-    m, p = os.environ.get("SURYA_GGUF_LOCAL_MODEL_PATH"), os.environ.get("SURYA_GGUF_LOCAL_MMPROJ_PATH")
-    if m and p and os.environ.get("MD_MODEL") != "f16":
-        return m, p
     from huggingface_hub import hf_hub_download
-    repo = os.environ.get("SURYA_GGUF_REPO", _DEF[1])
-    files = (os.environ.get("SURYA_GGUF_MODEL_FILE", _DEF[2]),
-             os.environ.get("SURYA_GGUF_MMPROJ_FILE", _DEF[3]))
+    if PROFILE == "chandra":
+        repo = os.environ.get("CHANDRA_GGUF_REPO", CHANDRA_DEF[0])
+        files = (os.environ.get("CHANDRA_GGUF_MODEL_FILE", CHANDRA_DEF[1]),
+                 os.environ.get("CHANDRA_GGUF_MMPROJ_FILE", CHANDRA_DEF[2]))
+    else:
+        m, p = os.environ.get("SURYA_GGUF_LOCAL_MODEL_PATH"), os.environ.get("SURYA_GGUF_LOCAL_MMPROJ_PATH")
+        if m and p and os.environ.get("MD_MODEL") != "f16":
+            return m, p
+        repo = os.environ.get("SURYA_GGUF_REPO", _DEF[1])
+        files = (os.environ.get("SURYA_GGUF_MODEL_FILE", _DEF[2]),
+                 os.environ.get("SURYA_GGUF_MMPROJ_FILE", _DEF[3]))
     out = []
     for fn in files:
         try:
@@ -267,11 +294,20 @@ def start():
         binary = find_binary()
         model, mmproj = gguf_paths()
         parallel = choose_parallel()
-        ctx = parallel * int(os.environ.get("MD_CTX_PER_SLOT", "12288"))
+        chandra = PROFILE == "chandra"
+        ctx = parallel * int(os.environ.get("CHANDRA_CTX" if chandra else "MD_CTX_PER_SLOT", "16384" if chandra else "12288"))
         helptxt = help_text(binary)
-        cmd = [binary, "-m", model, "--mmproj", mmproj, "-ngl", os.environ.get("MD_NGL", "99"),
+        ngl = os.environ.get("CHANDRA_NGL") if chandra else os.environ.get("MD_NGL", "99")
+        cmd = [binary, "-m", model, "--mmproj", mmproj] + (["-ngl", ngl] if ngl else []) + [
                "--host", HOST, "--port", str(PORT), "--parallel", str(parallel),
                "--ctx-size", str(ctx), "--alias", ALIAS, "--jinja"]
+        if chandra:   # Chandra is Qwen3.5-based: answer directly (no thinking), and give it enough image tokens
+            if "--reasoning-format" in helptxt:
+                cmd += ["--reasoning-format", "none"]
+            if "--chat-template-kwargs" in helptxt:
+                cmd += ["--chat-template-kwargs", '{"enable_thinking":false}']
+            if "--image-min-tokens" in helptxt:
+                cmd += ["--image-min-tokens", "1024"]
         if "--cache-ram" in helptxt:   # host-RAM prompt cache (default 8 GiB in recent builds); useless for OCR
             cmd += ["--cache-ram", "0"]
         if os.environ.get("MD_NO_MMPROJ_OFFLOAD") == "1" and "--no-mmproj-offload" in helptxt:
@@ -576,7 +612,7 @@ def run(cmd):
             say(f"WARNING: server died and was restarted {dog.restarts}x during this run. "
                 "Pages in flight at that moment may be wrong or empty - skim the output, and delete "
                 "the affected part's folder under .work/out/ and rerun to redo it.")
-        if rc == 0:
+        if rc == 0 and PROFILE != "chandra":
             prune_meta(cmd)
             strip_logos(cmd)
             rotate_images(cmd)
@@ -597,6 +633,7 @@ def run(cmd):
 
 def main():
     load_env_file()
+    apply_profile()
     a = sys.argv[1:]
     if not a:
         print(__doc__)
