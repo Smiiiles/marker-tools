@@ -60,7 +60,7 @@ from pathlib import Path
 src = Path(sys.argv[1]).expanduser()
 home = Path.home()
 tools = home / ".local/share/marker-tools"
-names = ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh"]
+names = ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh", "md_svfix.py"]
 found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in names if (src / n).is_file()}
 tools.mkdir(parents=True, exist_ok=True)
 for name in names:
@@ -98,7 +98,7 @@ do_check() {
 import re, sys
 from pathlib import Path
 src = Path(sys.argv[1])
-found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh"] if (src / n).is_file()}
+found = {n: (src / n).read_text(encoding="utf-8")[:-1] for n in ["marker_cli.sh", "marker_remote.sh", "marker_chunks.sh", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "md_chandra.sh", "md_svfix.py"] if (src / n).is_file()}
 for name, code in found.items():
     p = Path(sys.argv[2]) / name
     if p.exists() and p.read_text(encoding="utf-8") != code + "\n":
@@ -198,7 +198,9 @@ wrapper options (remote mode, folders, PDF books):
   --keep-logos     keep repeated logos (default: they are removed)
   --handwriting    OCR with Chandra OCR 2 instead of Surya: much better at
                    handwriting, slower (runs on the remote machine like any
-                   other job); --hw-pages 1-3,7 for only some pages
+                   other job); --hw-pages 1-3,7 for only some pages. Split or
+                   misread Swedish words are repaired afterwards against a word
+                   list and your own notes (md_svfix.py, MD_SVFIX=0 turns it off)
   --trash          move the source files to the trash after their .md was made
                    (only files that converted; never deletes anything outright)
   --chunks N       convert N pages at a time with a pause in between, for long
@@ -475,9 +477,11 @@ if [ "$hw" = 1 ]; then
       echo ">> Chandra (handwriting) on $SERVER: $base"
       ssh -t "$SERVER" "\$HOME/.local/share/marker-tools/md_chandra.sh $(printf '%q' "$job/in/$(basename "$abs")") $(printf '%q' "$job/out") $(printf '%q' "$hwpages"); rc=\$?; chmod -R a+rwX $(printf '%q' "$job/out") 2>/dev/null; exit \$rc" || echo "marker: Chandra failed for $f" >&2
       [ -d "$job/out/$base" ] && { rm -rf "${out:?}/$base"; cp -r "$job/out/$base" "$out/"; }
+      [ "${MD_SVFIX:-1}" = 1 ] && [ -f "$out/$base/$base.md" ] && python3 "$TOOLS/md_svfix.py" "$out/$base/$base.md" || true
       rm -rf "$job"; job=""
     else
       "$TOOLS/md_chandra.sh" "$abs" "$out" "$hwpages" || echo "marker: Chandra failed for $f" >&2
+      [ "${MD_SVFIX:-1}" = 1 ] && [ -f "$out/$base/$base.md" ] && python3 "$TOOLS/md_svfix.py" "$out/$base/$base.md" || true
     fi
   done
   echo ">> done: $out"
