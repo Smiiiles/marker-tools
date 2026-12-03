@@ -22,6 +22,7 @@ Environment (all optional):
   MD_RETRIES=4            how often `run` retries COMMAND after a failure
   MD_HEARTBEAT=30         seconds between "... Ns" lines while a command runs (0 = off)
   MD_LOGOS=0              do not strip repeated logos after a marker_single run
+  MD_HEADERS=1            keep running page headers (by default only real headings at the top of a page stay)
   MD_FIRST_PAGE=N         number a PDF's pages from N instead of its own page labels
   MD_PORT=18765
 """
@@ -426,9 +427,35 @@ def fix_lists_md(cmd):
         say(f"list cleanup skipped: {e}")
 
 
-def page_numbers(cmd):
-    """Turn Marker's page separators into printed page numbers (md_book.page_marks), only when the run
-    asked for pagination. A failure here never fails the run."""
+def header_flags(cmd):
+    """Marker hides the top line of a page when it looks like a running header, and a real heading there
+    goes with it. Keep page headers and let md_headers.py drop the real running ones, which needs page
+    separators: pagination is always on, page_numbers removes it again when the run did not ask for it.
+    Returns (cmd, pagination asked for)."""
+    if marker_folder(cmd) is None:
+        return cmd, True
+    asked = "--MarkdownRenderer_paginate_output" in cmd
+    extra = [f for f in ("--keep_pageheader_in_output", "--MarkdownRenderer_paginate_output") if f not in cmd]
+    return cmd + extra, asked
+
+
+def headers_md(cmd):
+    """Drop real running headers and put back headings Marker hid (md_headers.py). Never fails the run."""
+    folder = marker_folder(cmd)
+    if folder is None or not folder.is_dir():
+        return
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import md_headers
+        for md in folder.glob("*.md"):
+            md.write_text(md_headers.fix(md.read_text(encoding="utf-8"), cmd[1]), encoding="utf-8")
+    except Exception as e:
+        say(f"heading check skipped: {e}")
+
+
+def page_numbers(cmd, asked=True):
+    """Turn Marker's page separators into printed page numbers (md_book.page_marks), or remove them when
+    the run did not ask for pagination. A failure here never fails the run."""
     folder = marker_folder(cmd)
     if folder is None or "--MarkdownRenderer_paginate_output" not in cmd or not folder.is_dir():
         return
@@ -436,7 +463,7 @@ def page_numbers(cmd):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from md_book import page_label_fn, page_marks
         first = os.environ.get("MD_FIRST_PAGE")
-        fn = page_label_fn(cmd[1], int(first) if first else None)
+        fn = page_label_fn(cmd[1], int(first) if first else None) if asked else (lambda n: None)
         for md in folder.glob("*.md"):
             md.write_text(page_marks(md.read_text(encoding="utf-8"), fn), encoding="utf-8")
     except Exception as e:
@@ -518,6 +545,7 @@ def run(cmd):
     if beat.every > 0:
         beat.start()
     rc = 1
+    cmd, asked = header_flags(cmd)
     try:
         for n in range(1, attempts + 1):
             st, s = ensure()
@@ -548,7 +576,8 @@ def run(cmd):
             strip_logos(cmd)
             rotate_images(cmd)
             fix_lists_md(cmd)
-            page_numbers(cmd)
+            headers_md(cmd)
+            page_numbers(cmd, asked)
         return rc
     finally:
         dog.halt.set()
