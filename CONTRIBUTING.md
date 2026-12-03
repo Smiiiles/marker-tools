@@ -9,21 +9,24 @@ Open an [issue](https://github.com/Smiiiles/marker-tools/issues). Describe what 
 ## Making a change
 
 1. Fork the repo and branch off `main`.
-2. Make your change in the existing code style. Look at the surrounding code first so it fits in.
-3. Convert a few test files with the commands your change touches, locally and in remote mode if it's affected. Check `bash -n` on shell scripts and `python3 -m py_compile` on Python files.
+2. Convert a few test files with the commands your change touches, locally and with `--server` if remote mode is affected.
+3. Run the same checks as CI:
+
+   ~~~
+   shellcheck -S error -e SC2148 *.sh
+   ruff check --select E9,F63,F7,F82 .
+   ~~~
+
 4. Open a pull request that says what changed and how you tested it.
 
-For larger changes or new features, open an issue first, so the idea and approach can be discussed before you spend time on it.
+Open an issue first for bigger changes or new features, so we can agree on the approach before you spend time on it.
 
-## Review
+## Be careful with
 
-Every pull request is reviewed before merging. Changes get extra attention when they touch:
+- the installers: what they download, from where, and the pinned versions. People pipe them straight into a shell, so a changed URL runs someone else's code on their machine, and a wrong Marker or PyTorch pin breaks every install
+- anything that deletes or moves files, since it runs on folders of people's documents
 
-- the installers, especially pinned versions and what they download
-- remote mode: SSH, the shared folder and file permissions
-- anything that deletes or moves files
-
-If your change touches any of these, say so in the pull request and explain why it's needed.
+Say in the pull request if your change touches any of these, and why.
 
 ## License
 
