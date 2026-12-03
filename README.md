@@ -10,6 +10,7 @@
 
 Local, open-source replacement for Mathpix's PDF-to-Markdown conversion. Everything runs on your own machine.
 
+- `marker update` pulls the repo, reinstalls the scripts and upgrades marker-pdf and surya-ocr, on this machine and the remote one. The OCR model follows the installed surya (Surya 2.5 at the time of writing), and `marker` says once a day when a newer release is out.
 - `marker FILE ...` converts PDFs and images. `marker book FOLDER ...` merges folders of page images (a scanned book) into one ordered Markdown file. `marker bench` finds the best slot count for a machine.
 - `md_server.py` starts and supervises the `llama-server` that Surya needs, sized to the machine's RAM. Every conversion runs through it.
 - After every conversion, doubled list markers are cleaned up and repeated logos are removed (`md_logos.py`).
@@ -534,7 +535,7 @@ awk 'length($0)>60 && $0==prev {print NR": "substr($0,1,80)} NF{prev=$0}' book.m
 
 ### Remote mode (optional)
 
-Lets `marker` hand the conversion to a faster machine you own, and fetch the result back. Falls back to converting locally on its own when that machine isn't reachable.
+Lets `marker` hand the conversion to a faster machine you own, and fetch the result back. When that machine or the share isn't reachable it stops with an error instead of converting locally; `marker --local ...` converts on this machine on purpose. An `x-systemd.automount` share is mounted first (the reachability check reads inside it), so a share that went idle after sleep no longer counts as unreachable.
 
 Needs:
 - Marker installed on the other machine as described above.
