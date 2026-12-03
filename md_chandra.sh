@@ -27,7 +27,7 @@ PY
 [ ${#paths[@]} -eq 2 ] || die "model download failed"
 "$py" "$HOME/.local/share/marker-tools/md_server.py" stop >/dev/null 2>&1 || true
 log="$HOME/.cache/datalab/chandra-server.log"; mkdir -p "${log%/*}"
-"$bin" -m "${paths[0]}" --mmproj "${paths[1]}" -ngl "${CHANDRA_NGL:-99}" --host 127.0.0.1 --port "$port" \
+"$bin" ${CHANDRA_NGL:+-ngl "$CHANDRA_NGL"} -m "${paths[0]}" --mmproj "${paths[1]}" --host 127.0.0.1 --port "$port" \
   --parallel 1 --ctx-size "${CHANDRA_CTX:-16384}" --alias chandra --jinja \
   --reasoning-format none --chat-template-kwargs '{"enable_thinking":false}' --image-min-tokens 1024 \
   ${CHANDRA_LLAMA_ARGS:-} >"$log" 2>&1 &
