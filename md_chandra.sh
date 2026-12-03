@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # md_chandra.sh - OCR pages with Chandra OCR 2 (better at handwriting than Surya) through a local llama-server.
-# usage: md_chandra.sh FILE.pdf [OUTDIR] [PAGES]   PAGES like "1-3,7" (default: all pages)
+# usage: md_chandra.sh FILE.pdf [OUTDIR] [PAGES]   PAGES like "1-3,7", counted from 1 (default: all pages)
+# MD_CHANDRA_SPLIT=1: one run per page into OUTDIR/p<N>/ (used to splice pages into a Surya result)
 # Needs: llama-server (LLAMA_CPP_BINARY), the marker-pdf pipx venv (for huggingface_hub) and
 # the chandra CLI (pipx install chandra-ocr). The model is downloaded once (~6 GB, Q8: Q4 loses detail in handwriting).
 set -euo pipefail
@@ -42,7 +43,26 @@ done
 curl -fs "http://127.0.0.1:$port/health" >/dev/null || die "Chandra server not ready, see $log"
 grep -m 3 -iE "offloaded|using device|ggml_vulkan: [0-9]" "$log" | sed "s/^/>> /" || true
 echo ">> server ready, OCR with Chandra${pages:+ (pages $pages)}"
-args=("$pdf" "$out" --method vllm --vllm-api-base "http://127.0.0.1:$port/v1" --vllm-model-name chandra)
-[ -n "$pages" ] && args+=(--page-range "$pages")
-chandra "${args[@]}"
+zero=""   # chandra counts pages from 0, users and Marker from 1
+if [ -n "$pages" ]; then
+  list=()
+  IFS=, read -ra parts <<< "$pages"
+  for r in "${parts[@]}"; do
+    if [[ "$r" =~ ^([0-9]+)-([0-9]+)$ ]]; then for ((i=BASH_REMATCH[1]; i<=BASH_REMATCH[2]; i++)); do list+=("$i"); done
+    elif [[ "$r" =~ ^[0-9]+$ ]]; then list+=("$r")
+    else die "bad page list: $pages"; fi
+  done
+  for i in "${list[@]}"; do [ "$i" -ge 1 ] || die "pages count from 1: $pages"; zero+="${zero:+,}$((i - 1))"; done
+fi
+api=(--method vllm --vllm-api-base "http://127.0.0.1:$port/v1" --vllm-model-name chandra)
+if [ "${MD_CHANDRA_SPLIT:-0}" = 1 ] && [ -n "$pages" ]; then
+  for i in "${list[@]}"; do
+    echo ">> page $i"
+    chandra "$pdf" "$out/p$i" "${api[@]}" --page-range "$((i - 1))"
+  done
+else
+  args=("$pdf" "$out" "${api[@]}")
+  [ -n "$zero" ] && args+=(--page-range "$zero")
+  chandra "${args[@]}"
+fi
 echo ">> done: $out"
