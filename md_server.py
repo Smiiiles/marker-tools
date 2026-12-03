@@ -41,7 +41,12 @@ from pathlib import Path
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("MD_PORT", "18765"))
 BASE = f"http://{HOST}:{PORT}"
-ALIAS = "datalab-to/surya-ocr-2"   # surya refuses to attach if the model name differs
+try:   # follow whatever model the installed surya expects, so upgrading surya-ocr upgrades the model too
+    from surya.settings import settings as _ss
+    _DEF = (_ss.SURYA_MODEL_CHECKPOINT, _ss.SURYA_GGUF_REPO, _ss.SURYA_GGUF_MODEL_FILE, _ss.SURYA_GGUF_MMPROJ_FILE)
+except Exception:
+    _DEF = ("datalab-to/surya-ocr-2.5", "datalab-to/surya-ocr-2.5-gguf", "surya-2.5.gguf", "surya-2.5-mmproj.gguf")
+ALIAS = os.environ.get("SURYA_MODEL_CHECKPOINT", _DEF[0])   # surya refuses to attach if the model name differs
 def config_dir():
     if os.name == "nt":
         return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "marker"
@@ -195,9 +200,9 @@ def gguf_paths():
     if m and p and os.environ.get("MD_MODEL") != "f16":
         return m, p
     from huggingface_hub import hf_hub_download
-    repo = os.environ.get("SURYA_GGUF_REPO", "datalab-to/surya-ocr-2-gguf")
-    files = (os.environ.get("SURYA_GGUF_MODEL_FILE", "surya-2.gguf"),
-             os.environ.get("SURYA_GGUF_MMPROJ_FILE", "surya-2-mmproj.gguf"))
+    repo = os.environ.get("SURYA_GGUF_REPO", _DEF[1])
+    files = (os.environ.get("SURYA_GGUF_MODEL_FILE", _DEF[2]),
+             os.environ.get("SURYA_GGUF_MMPROJ_FILE", _DEF[3]))
     out = []
     for fn in files:
         try:

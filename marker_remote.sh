@@ -10,6 +10,42 @@ DOC="$SRC/README.md"
 LOCAL="${MARKER_LOCAL_BIN:-$TOOLS/marker_cli.sh}"
 out="$HOME/Downloads/Marker"
 die() { echo "marker: $*" >&2; exit 1; }
+share_ok() {
+  # an x-systemd.automount share only mounts when something reads inside it; test -w alone never triggers it
+  timeout 15 ls "$SHARE/" >/dev/null 2>&1 && test -w "$SHARE"
+}
+pkg_ver() { "$(venv_py)" -c 'import importlib.metadata as m, sys; print(m.version(sys.argv[1]))' "$1" 2>/dev/null || echo 0; }
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$2" ]; }
+pypi_ver() { curl -fsS --max-time 4 "https://pypi.org/pypi/$1/json" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])' 2>/dev/null; }
+update_hint() {
+  # at most once a day: tell when marker-pdf or surya-ocr has a newer release (never installs anything by itself)
+  [ "${MARKER_UPDATE_CHECK:-1}" = 1 ] || return 0
+  local stamp="$HOME/.cache/marker-tools/update-check" p have want msg=""
+  [ -f "$stamp" ] && [ $(( $(date +%s) - $(date -r "$stamp" +%s) )) -lt 86400 ] && { cat "$stamp" >&2; return 0; }
+  mkdir -p "${stamp%/*}"
+  for p in marker-pdf surya-ocr; do
+    have="$(pkg_ver "$p")"; want="$(pypi_ver "$p")"
+    [ -n "$want" ] && newer "$have" "$want" && msg+=">> update available: $p $have -> $want (run: marker update)"$'\n'
+  done
+  printf '%s' "$msg" > "$stamp"; printf '%s' "$msg" >&2
+}
+do_update() {
+  echo "marker update"
+  if [ -d "$SRC/.git" ]; then git -C "$SRC" pull --ff-only || echo "git pull failed, using the repo as it is"; fi
+  install_scripts
+  local mb sb
+  mb="$(pkg_ver marker-pdf)"; sb="$(pkg_ver surya-ocr)"
+  pipx unpin marker-pdf >/dev/null 2>&1 || true
+  pipx upgrade marker-pdf --pip-args='--upgrade-strategy eager' || echo "pipx upgrade failed"
+  pipx pin marker-pdf >/dev/null 2>&1 || true
+  echo "marker-pdf $mb -> $(pkg_ver marker-pdf), surya-ocr $sb -> $(pkg_ver surya-ocr)"
+  rm -f "$HOME/.cache/marker-tools/update-check"
+  "$(venv_py)" "$TOOLS/md_server.py" stop >/dev/null 2>&1 || true
+  if [ "${1:-}" != --here ] && [ -n "$SERVER" ] && ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" true 2>/dev/null; then
+    echo ">> updating $SERVER too"
+    ssh -t "$SERVER" "$(printf '%q' "$RBIN") update --here" || echo "update on $SERVER failed: run marker update there"
+  fi
+}
 venv_py() {
   local v
   v="$(pipx environment --value PIPX_LOCAL_VENVS 2>/dev/null || echo "$HOME/.local/share/pipx/venvs")"
@@ -95,9 +131,9 @@ PY
   command -v pdfinfo >/dev/null && ok "pdfinfo found (--chunks)" || warn "pdfinfo missing: only needed for --chunks (install poppler)"
   command -v pandoc >/dev/null && ok "pandoc found (--docx, --txt ...)" || echo "  info  pandoc not installed (optional)"
   if [ -n "$SERVER" ]; then
-    if [ -n "$SHARE" ] && timeout 5 test -w "$SHARE"; then ok "share writable: $SHARE"; else warn "share not writable or not set: ${SHARE:-unset} (converts locally)"; fi
+    if [ -n "$SHARE" ] && share_ok; then ok "share writable: $SHARE"; else warn "share not writable or not set: ${SHARE:-unset} (nothing converts until fixed, or use --local)"; fi
     if ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" "test -x $(printf '%q' "$RBIN")" 2>/dev/null; then ok "remote $SERVER answers, $RBIN found"
-    else warn "remote $SERVER not reachable or $RBIN missing there (converts locally)"; fi
+    else warn "remote $SERVER not reachable or $RBIN missing there (nothing converts until fixed, or use --local)"; fi
   fi
   if [ "$fail" = 0 ]; then echo "all good"
   elif [ "${MARKER_REPAIRED:-0}" = 1 ]; then echo "still broken after the repair: see the FAIL lines above"
@@ -175,6 +211,10 @@ wrapper options (remote mode, folders, PDF books):
                    machine set up it benchmarks that machine, use
                    marker --local bench ... for this one
   marker check     check the install (scripts, link, versions, server)
+  marker update    pull the repo, reinstall the scripts, upgrade marker-pdf and
+                   surya-ocr (the OCR model follows surya), then the same on the
+                   remote machine; a daily check says when an update is out
+                   (MARKER_UPDATE_CHECK=0 turns that off)
   marker repair    reinstall the scripts from the repo, relink marker, pin
                    marker-pdf; if marker itself is broken:
                    ~/.local/share/marker-tools/marker_remote.sh repair
@@ -217,7 +257,7 @@ case "${1:-}" in
       [ "$rc" = 0 ] || { "$(venv_py)" "$TOOLS/md_server.py" stop >/dev/null 2>&1 || true; }
       exit $rc
     fi
-    [ -n "$SHARE" ] && timeout 5 test -w "$SHARE" && ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" true 2>/dev/null \
+    [ -n "$SHARE" ] && share_ok && ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" true 2>/dev/null \
       || die "$SERVER or $SHARE is not reachable, so this would benchmark the wrong machine. For this machine: marker --local bench ..."
     if [ "$(realpath "$dir")" = "$(realpath "$HOME/.cache/marker-bench/pages")" ]; then
       rdir="$SHARE/.marker/bench-sample"
@@ -236,6 +276,7 @@ case "${1:-}" in
     exit $rc ;;
   check) do_check; exit $? ;;
   repair) do_repair; exit $? ;;
+  update) shift; do_update "$@"; exit $? ;;
   repair-finish) install_scripts >/dev/null; export MARKER_REPAIRED=1; do_check; exit $? ;;
 esac
 [ -x "$LOCAL" ] || die "$LOCAL is missing, run: $TOOLS/marker_remote.sh repair"
@@ -371,12 +412,13 @@ fi
 
 remote_ok=0
 if [ $force_local = 0 ] && [ -n "$SERVER" ] && [ -n "$SHARE" ] \
-   && timeout 5 test -w "$SHARE" \
+   && share_ok \
    && ssh -o BatchMode=yes -o ConnectTimeout=3 "$SERVER" true 2>/dev/null; then
   remote_ok=1
 elif [ $force_local = 0 ] && [ -n "$SERVER" ]; then
-  echo ">> $SERVER not reachable, converting locally" >&2
+  die "$SERVER or $SHARE is not reachable, nothing converted. To convert on this machine instead: marker --local ..."
 fi
+update_hint
 envp=""
 [ "$keep" = 1 ] && envp="MD_LOGOS=0 "
 [ "${MD_PAGES:-1}" = 0 ] && envp+="MD_PAGES=0 "
