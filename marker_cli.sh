@@ -60,7 +60,7 @@ bench (dial in the best slot count for this machine, run once per machine):
   ROUNDS   runs per slot count (default 1, use 3 before trusting a gap under 5%)
   fresh    ignore saved results and start over
   Run it plugged in. It resumes after a crash or Ctrl-C and prints the pick.
-  Then save the pick: echo 'export MD_MAX_SLOTS=N' >> ~/.config/marker/env
+  The pick is saved as MD_MAX_SLOTS in ~/.config/marker/env (MD_BENCH_SAVE=0 only prints it)
 
 general:
   --eco            power-save: half the parallel slots, half the CPU threads

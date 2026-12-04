@@ -67,6 +67,25 @@ def apply_profile():
         LOG_FILE = STATE_DIR / "md_server_chandra.log"
 
 
+def save_env(values):
+    """Write KEY=value lines into this machine's env file, replacing old lines for the same keys.
+    Benches call this so their result applies without anyone copying it. MD_BENCH_SAVE=0 only prints."""
+    f = config_dir() / "env"
+    if os.environ.get("MD_BENCH_SAVE", "1") == "0":
+        print(f"\nMD_BENCH_SAVE=0, so not saved. Add to {f}:")
+        for k, v in values.items():
+            print(f"{'' if os.name == 'nt' else 'export '}{k}={v}")
+        return
+    old = f.read_text(encoding="utf-8-sig").splitlines() if f.is_file() else []
+    keep = [l for l in old if not re.match(r"\s*(?:export\s+)?(" + "|".join(map(re.escape, values)) + r")=", l)]
+    keep += [f"{'' if os.name == 'nt' else 'export '}{k}={v}" for k, v in values.items()]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("\n".join(keep) + "\n", encoding="utf-8")
+    print(f"\nsaved to {f}:")
+    for k, v in values.items():
+        print(f"  {k}={v}")
+
+
 def config_dir():
     if os.name == "nt":
         return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "marker"

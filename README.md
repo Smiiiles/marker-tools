@@ -181,7 +181,7 @@ Settings go in `~/.config/marker/env` as `export NAME=value`, or in front of one
 | `MD_PAGE_MARK='**[s. {}]**'` | Format of the page mark |
 | `FORCE_OCR=0` | Same as `--no-ocr` |
 
-Without `MD_MAX_SLOTS`, slots follow RAM: 2 on 9 GB or less, 4 up to 17 GB, 6 up to 24 GB, 8 above, halved in eco mode. Run `marker bench` once per machine and save the result:
+Without `MD_MAX_SLOTS`, slots follow RAM: 2 on 9 GB or less, 4 up to 17 GB, 6 up to 24 GB, 8 above, halved in eco mode. Run `marker bench` once per machine. It saves its pick as `MD_MAX_SLOTS` in the env file of the benchmarked machine (`MD_BENCH_SAVE=0` only prints it):
 
 ```bash
 marker bench ~/Downloads/scans/chapter1 4,6,8
@@ -205,7 +205,9 @@ marker bench handwriting
 marker bench handwriting my-notes.pdf my-notes.txt 3
 ```
 
-Your own handwriting is the better test, since a model can rank differently on Swedish. The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. Add the two printed lines (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) to `~/.config/marker/env` on the benchmarked machine. | Machine | Model | Slots | s/page | Score |
+Your own handwriting is the better test, since a model can rank differently on Swedish. The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. The bench writes its pick (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) into `~/.config/marker/env` on the benchmarked machine itself, replacing older values; `MD_BENCH_SAVE=0` only prints it. Temperature is 0, so more rounds only steady the timing: for the score, more pages help.
+
+| Machine | Model | Slots | s/page | Score |
 |---|---|---|---|---|
 | HomeServer, Ryzen 5 2600, RX 480 4 GB, 16 GB, Fedora 44 | Q4_K_M | 1 | 95 | 96.0 |
 
