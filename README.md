@@ -205,7 +205,13 @@ marker bench handwriting
 marker bench handwriting my-notes.pdf my-notes.txt 3
 ```
 
-Your own handwriting is the better test, since a model can rank differently on Swedish. The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. Add the two printed lines (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) to `~/.config/marker/env` on the benchmarked machine. Chandra runs under `md_server.py` like Surya (`MD_SERVER_MODEL=chandra`, port `CHANDRA_PORT`, default 18766), so it gets the same crash restarts and memory cap; the Surya server is stopped first so the two never share the GPU.
+Your own handwriting is the better test, since a model can rank differently on Swedish. The second form uses your own pages: a PDF plus a `.txt` with exactly what is written on them, and 3 rounds. Add the two printed lines (`CHANDRA_GGUF_MODEL_FILE`, `CHANDRA_PARALLEL`) to `~/.config/marker/env` on the benchmarked machine. | Machine | Model | Slots | s/page | Score |
+|---|---|---|---|---|
+| HomeServer, Ryzen 5 2600, RX 480 4 GB, 16 GB, Fedora 44 | Q4_K_M | 1 | 95 | 96.0 |
+
+On that machine Q5_K_M, Q6_K and Q8_0 all scored 96.1 at 107 to 123 s/page, and 2 slots gave no speedup, since the 4 GB card holds only part of the model. The times include loading the model once per run.
+
+Chandra runs under `md_server.py` like Surya (`MD_SERVER_MODEL=chandra`, port `CHANDRA_PORT`, default 18766), so it gets the same crash restarts and memory cap; the Surya server is stopped first so the two never share the GPU.
 
 ## Large PDFs and low RAM
 
