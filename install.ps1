@@ -1,6 +1,6 @@
 # marker-tools installer for Windows 10/11 x64 with an NVIDIA GPU (driver 580+). Run in a normal (not admin) PowerShell:
 #   irm https://github.com/Smiiiles/marker-tools/releases/latest/download/install.ps1 | iex
-# Installs Python 3.12, pipx, marker-pdf 2.0.0 + surya-ocr 0.22.1, CUDA 13.0 PyTorch, llama.cpp b12084 (CUDA 13),
+# Installs Python 3.12, pipx, marker-pdf 2.0.0 + surya-ocr 0.22.1, chandra-ocr, CUDA 13.0 PyTorch, llama.cpp b12084 (CUDA 13),
 # Tesseract, pandoc, LibreOffice, MarkItDown and git, clones the repo to ~\.local\src\marker-tools and runs marker repair. Safe to rerun.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -54,6 +54,13 @@ if ((Get-Command markitdown -ErrorAction SilentlyContinue) -or (Test-Path "$HOME
 } else {
     Say "installing markitdown (docx, xlsx, epub ... for mdconv)"
     Run py -3.12 -m pipx install "markitdown[all]"
+}
+
+if ((Get-Command chandra -ErrorAction SilentlyContinue) -or (Test-Path "$HOME\.local\bin\chandra.exe")) {
+    Say "chandra-ocr already installed"
+} else {
+    Say "installing chandra-ocr (handwriting OCR; its model downloads on first use)"
+    Run py -3.12 -m pipx install chandra-ocr
 }
 
 $cur = $null

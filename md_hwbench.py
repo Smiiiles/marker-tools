@@ -34,13 +34,9 @@ MMPROJ = 0.7
 
 
 def total_ram_gb():
-    try:
-        for line in Path("/proc/meminfo").read_text().splitlines():
-            if line.startswith("MemTotal:"):
-                return int(line.split()[1]) / 2**20
-    except OSError:
-        pass
-    return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    sys.path.insert(0, str(TOOLS))
+    import md_server
+    return md_server.memory_gb()[0]
 
 
 EN = set("the a an and of is are with shows showing diagram graph curve curves axis labeled line lines which this to in on at".split())
@@ -98,7 +94,7 @@ def run(pdf, answer, quant, slots, pages):
                     "m.load_env_file(); m.apply_profile(); m.gguf_paths()",
                     str(TOOLS)], env=env, check=False)
     t0 = time.monotonic()
-    r = subprocess.run([str(TOOLS / "md_chandra.sh"), str(pdf), str(out), f"1-{pages}"], env=env)
+    r = subprocess.run([sys.executable, str(TOOLS / "md_chandra.py"), str(pdf), str(out), f"1-{pages}"], env=env)
     secs = time.monotonic() - t0
     s = score(out, pdf.stem, pages, answer) if r.returncode == 0 else 0.0
     return round(secs / pages, 1), s

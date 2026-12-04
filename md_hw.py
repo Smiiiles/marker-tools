@@ -31,12 +31,21 @@ def sections(text):
 
 
 def has_text_layer(pdf, page):
-    try:
-        r = subprocess.run(["pdftotext", "-f", str(page), "-l", str(page), "-layout", str(pdf), "-"],
-                           capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return True   # cannot tell: never flag
-    return len(sv.WORD.findall(r.stdout)) >= 5
+    if shutil.which("pdftotext"):
+        try:
+            r = subprocess.run(["pdftotext", "-f", str(page), "-l", str(page), "-layout", str(pdf), "-"],
+                               capture_output=True, text=True, timeout=30)
+            return len(sv.WORD.findall(r.stdout)) >= 5
+        except (OSError, subprocess.TimeoutExpired):
+            return True   # cannot tell: never flag
+    try:   # no poppler (Windows): pypdfium2 comes with marker-pdf
+        import pypdfium2
+        doc = pypdfium2.PdfDocument(str(pdf))
+        text = doc[page - 1].get_textpage().get_text_range()
+        doc.close()
+        return len(sv.WORD.findall(text)) >= 5
+    except Exception:
+        return True
 
 
 def check(md, pdf):

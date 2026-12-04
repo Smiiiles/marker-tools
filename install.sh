@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # marker-tools installer for Linux (Fedora/Nobara, Ubuntu 24.04+) and macOS (Homebrew).
-# Installs the system packages, marker-pdf 2.0.0 + surya-ocr 0.22.1 with pipx, llama.cpp (b12084),
+# Installs the system packages, marker-pdf 2.0.0 + surya-ocr 0.22.1, chandra-ocr with pipx, llama.cpp (b12084),
 # clones the repo to ~/.local/src/marker-tools and runs marker repair. Safe to rerun.
 set -euo pipefail
 
@@ -55,6 +55,13 @@ else
   TMPDIR="$HOME/.cache/piptmp" pipx runpip marker-pdf install surya-ocr==0.22.1
   TMPDIR="$HOME/.cache/piptmp" pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib
   rm -rf "$HOME/.cache/piptmp"
+fi
+
+if command -v chandra >/dev/null; then
+  say "chandra-ocr already installed"
+else
+  say "installing chandra-ocr (handwriting OCR; its model downloads on first use)"
+  pipx install --python "$PY312" chandra-ocr
 fi
 
 mkdir -p "$CFG/skip"
