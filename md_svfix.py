@@ -50,12 +50,13 @@ def load_general():
 
 def load_domain(skip):
     words = {}
-    lex = HOME / ".config" / "marker" / "lexicon.txt"
+    cfg = Path(os.environ.get("APPDATA") or HOME / "AppData" / "Roaming") / "marker" if os.name == "nt" else HOME / ".config" / "marker"
+    lex = cfg / "lexicon.txt"
     if lex.exists():
         for w in lex.read_text(encoding="utf-8").split():
             words[w.lower()] = 10**9
     dirs = os.environ.get("MD_SVFIX_CORPUS")
-    dirs = dirs.split(":") if dirs else [str(HOME / "Downloads" / "Marker"), str(HOME / "Downloads" / "Transcripts")]
+    dirs = dirs.split(os.pathsep) if dirs else [str(HOME / "Downloads" / "Marker"), str(HOME / "Downloads" / "Transcripts")]
     for d in dirs:
         p = Path(d).expanduser()
         if not p.is_dir():

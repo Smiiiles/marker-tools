@@ -25,7 +25,8 @@ TOOLS = Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local") / "ma
 CONFIG = Path(os.environ.get("APPDATA") or HOME / "AppData" / "Roaming") / "marker"
 SRV = TOOLS / "md_server.py"
 PY = sys.executable
-NAMES = ["marker_win.py", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "mdconv.py"]
+NAMES = ["marker_win.py", "md_server.py", "md_book.py", "md_logos.py", "md_bench.py", "md_rotate.py", "md_headers.py", "mdconv.py",
+         "md_chandra.py", "md_hw.py", "md_svfix.py", "md_hwbench.py"]
 MEDIA = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 FORMATS = ("md", "txt", "docx", "odt", "rtf", "html", "epub")
 FENCE = "`" * 3
@@ -53,11 +54,15 @@ usage:
   marker --server [options] FILE|FOLDER ...   convert on MARKER_SERVER, the result comes back here
   marker [--server] book [--name NAME] [--dry] FOLDER|PDF ...
   marker [--server] bench [FOLDER|sample] [SLOTS] [ROUNDS] [fresh]
+  marker [--server] bench handwriting [PDF ANSWERS.txt] [ROUNDS] [fresh]   picks the Chandra model
   marker check | repair
   marker setup-claude                         auto-convert in Claude: Read hook + to_markdown MCP server
 
 options:
   --server         run on the Linux machine (MARKER_REMOTE=1 makes it the default, --local undoes it)
+  --handwriting    read PDFs with Chandra OCR 2 instead of Surya (handwriting); --hw-pages 1-3,7 for
+                   some pages. Without it, handwritten pages are found and re-read by themselves
+                   (MD_AUTO_HW=0 turns that off, MD_AUTO_HW=dry only lists them)
   --no-ocr         use the PDF's text layer, about 6x faster, plain text PDFs only
   --pages RANGE    only these pages, 0-based: "0-4" or "0,5-10"
   --no-pages       no **[s. N]** page marks
@@ -135,6 +140,15 @@ def repair():
         tmp.write_text(found[name] + "\n", encoding="utf-8", newline="\n")
         os.replace(tmp, TOOLS / name)
         print("wrote", TOOLS / name)
+    if (SRC / "bench").is_dir():
+        (TOOLS / "bench").mkdir(exist_ok=True)
+        for f in (SRC / "bench").iterdir():
+            if f.is_file() and f.suffix in (".pdf", ".txt", ".py"):
+                shutil.copy2(f, TOOLS / "bench" / f.name)
+                print("wrote", TOOLS / "bench" / f.name)
+    if not shutil.which("chandra", path=ORIG_PATH):
+        print(">> installing chandra-ocr (handwriting OCR)")
+        subprocess.run(pipx() + ["install", "chandra-ocr"])
     bindir = HOME / ".local" / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
     exe = bindir / "marker.exe"
@@ -392,6 +406,56 @@ def convert_local(o, files, out):
     return 1 if failed else 0
 
 
+def chandra(pdf, out, pages="", split=False):
+    env = dict(os.environ, MD_CHANDRA_SPLIT="1" if split else "0")
+    return subprocess.run([PY, str(TOOLS / "md_chandra.py"), str(pdf), str(out), pages], env=env).returncode
+
+
+def svfix(md):
+    if os.environ.get("MD_SVFIX", "1") == "1" and md.is_file():
+        subprocess.run([PY, str(TOOLS / "md_svfix.py"), str(md)])
+
+
+def handwriting_local(o, files):
+    bad = [f for f in files if f.suffix.lower() != ".pdf"]
+    if bad:
+        die(f"--handwriting only takes PDFs: {bad[0]}")
+    o.out.mkdir(parents=True, exist_ok=True)
+    failed = 0
+    for f in files:
+        if chandra(f, o.out, o.hwpages):
+            print(f"marker: Chandra failed for {f}", file=sys.stderr)
+            failed += 1
+        svfix(o.out / f.stem / f"{f.stem}.md")
+    print(f">> done: {o.out}")
+    return 1 if failed else 0
+
+
+def hw_auto(src, md):
+    """Handwritten pages (no text layer, Surya read gibberish) get a second reading with Chandra, spliced in."""
+    mode = os.environ.get("MD_AUTO_HW", "1")
+    if mode == "0" or src.suffix.lower() != ".pdf":
+        return
+    r = subprocess.run([PY, str(TOOLS / "md_hw.py"), "check", str(md), str(src)], capture_output=True, text=True)
+    pages = r.stdout.strip()
+    if r.returncode or not pages:
+        return
+    print(f">> handwritten pages in {src.name}: {pages}")
+    if mode == "dry":
+        return
+    if not shutil.which("chandra"):
+        print("marker: chandra-ocr is not installed (marker repair installs it), keeping Surya's reading", file=sys.stderr)
+        return
+    tmp = Path(tempfile.mkdtemp(prefix="marker-hw-"))
+    try:
+        if chandra(src, tmp, pages, split=True):
+            print("marker: Chandra failed, keeping Surya's reading", file=sys.stderr)
+        if subprocess.run([PY, str(TOOLS / "md_hw.py"), "splice", str(md), str(tmp)]).returncode:
+            print("marker: splice failed, keeping Surya's reading", file=sys.stderr)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def pdf_book_local(o, pdfs):
     tmp = Path(tempfile.mkdtemp(prefix="marker-book-"))
     try:
@@ -475,6 +539,8 @@ def convert(o):
         if not o.queue:
             die(f"{len(files)} files to convert: add --queue (or MARKER_QUEUE=1 in {CONFIG / 'env'})")
         print(f">> queue: {len(files)} files, one at a time, each into its own folder")
+    if o.hw and not o.server:
+        return handwriting_local(o, files)
     if o.server:
         remote_job(o, files)
     elif o.chunks:
@@ -485,6 +551,8 @@ def convert(o):
     for f in files:
         md = o.out / f.stem / f"{f.stem}.md"
         if md.is_file():
+            if not o.server:
+                hw_auto(f, md)
             mds.append(md)
             done.append(f)
         else:
@@ -590,7 +658,28 @@ def bench_sample():
     return pages
 
 
+def bench_handwriting(args, server):
+    own = []
+    if len(args) >= 2 and Path(args[0]).is_file() and Path(args[1]).is_file():
+        own, args = [Path(args[0]).resolve(), Path(args[1]).resolve()], args[2:]
+    if not server:
+        return subprocess.run([PY, str(TOOLS / "md_hwbench.py"), *map(str, own), *args]).returncode
+    remote_ready()
+    print(f">> benchmarking handwriting on {SERVER} (without --server it benchmarks this machine)")
+    lj, rj = job_dirs("hwbench-")
+    try:
+        lj.mkdir(parents=True)
+        for p in own:
+            shutil.copy2(p, lj / p.name)
+        rargs = [f"{rj}/{p.name}" for p in own] + args
+        return subprocess.run(["ssh", "-t", SERVER, remote_cmd(["--local", "bench", "handwriting", *rargs])]).returncode
+    finally:
+        shutil.rmtree(lj, ignore_errors=True)
+
+
 def bench(args, server):
+    if args and args[0] == "handwriting":
+        return bench_handwriting(args[1:], server)
     sample = not args or args[0] == "sample" or re.fullmatch(r"[0-9,]+", args[0])
     if server:
         remote_ready()
@@ -632,7 +721,7 @@ def parse(argv):
     o = SimpleNamespace(server=os.environ.get("MARKER_REMOTE") == "1", mode="convert", inputs=[],
                         out=HOME / "Downloads" / "Marker", name=None, dry=False, rec=False, trash=False,
                         fmts=[], queue=os.environ.get("MARKER_QUEUE") == "1", chunks=False,
-                        ocr=os.environ.get("FORCE_OCR", "1") != "0", mflags=[], fwd=[], rest=[])
+                        ocr=os.environ.get("FORCE_OCR", "1") != "0", mflags=[], fwd=[], rest=[], hw=False, hwpages="")
     i = 0
 
     def val():
@@ -650,6 +739,12 @@ def parse(argv):
             o.server = False
         elif a == "book" and not o.inputs and o.mode == "convert":
             o.mode = "book"
+        elif a == "--handwriting":
+            o.hw = True
+            o.fwd.append(a)
+        elif a == "--hw-pages":
+            o.hw, o.hwpages = True, val()
+            o.fwd += [a, o.hwpages]
         elif a == "--no-ocr":
             o.ocr = False
             os.environ["FORCE_OCR"] = "0"

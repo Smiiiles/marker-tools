@@ -51,7 +51,7 @@ try:   # follow whatever model the installed surya expects, so upgrading surya-o
 except Exception:
     _DEF = ("datalab-to/surya-ocr-2.5", "datalab-to/surya-ocr-2.5-gguf", "surya-2.5.gguf", "surya-2.5-mmproj.gguf")
 ALIAS = os.environ.get("SURYA_MODEL_CHECKPOINT", _DEF[0])   # surya refuses to attach if the model name differs
-CHANDRA_DEF = ("prithivMLmods/chandra-ocr-2-GGUF", "chandra-ocr-2.Q8_0.gguf", "chandra-ocr-2.mmproj-f16.gguf")
+CHANDRA_DEF = ("prithivMLmods/chandra-ocr-2-GGUF", "chandra-ocr-2.Q4_K_M.gguf", "chandra-ocr-2.mmproj-f16.gguf")
 PROFILE = "surya"
 
 
