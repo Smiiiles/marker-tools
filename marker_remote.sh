@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [ -z "${MARKER_SERVER+x}" ] && [ -f "$HOME/.config/marker/env" ]; then source "$HOME/.config/marker/env"; fi
+if [ -f "$HOME/.config/marker/env" ]; then
+  while IFS= read -r _l || [ -n "$_l" ]; do
+    [[ $_l =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    _n=${BASH_REMATCH[2]}
+    [ -n "${!_n+x}" ] && continue
+    eval "export $_n=${BASH_REMATCH[3]}"
+  done < "$HOME/.config/marker/env"
+fi
 SERVER="${MARKER_SERVER:-}"
 SHARE="${MARKER_SHARE:-}"
 RBIN="${MARKER_REMOTE_BIN:-marker}"

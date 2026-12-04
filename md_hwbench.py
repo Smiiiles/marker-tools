@@ -81,7 +81,6 @@ def run(pdf, answer, quant, slots, pages):
     r = subprocess.run([str(TOOLS / "md_chandra.sh"), str(pdf), str(out), f"1-{pages}"], env=env)
     secs = time.monotonic() - t0
     s = score(out, pdf.stem, pages, answer) if r.returncode == 0 else 0.0
-    shutil.rmtree(out, ignore_errors=True)
     return round(secs / pages, 1), s
 
 
