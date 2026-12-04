@@ -43,7 +43,27 @@ def total_ram_gb():
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
 
 
+EN = set("the a an and of is are with shows showing diagram graph curve curves axis labeled line lines which this to in on at".split())
+
+
+def drop_figure_text(text):
+    """Chandra follows a figure with an English description of it. That is not handwriting it read,
+    and whether a model writes one changes from page to page, so it is left out of the score."""
+    out, skip = [], False
+    for para in re.split(r"\n\s*\n", text):
+        if re.match(r"\s*!\[", para):
+            skip = True
+            continue
+        words = re.findall(r"[a-zA-Z']+", para.lower())
+        if skip and sum(w in EN for w in words) >= 4:
+            continue
+        skip = False
+        out.append(para)
+    return "\n\n".join(out)
+
+
 def norm(text):
+    text = drop_figure_text(text)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"<[^>]+>", " ", text)
     text = text.replace("\\cdot", "·").replace("\\,", " ")
