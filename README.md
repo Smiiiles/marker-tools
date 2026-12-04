@@ -198,7 +198,7 @@ Use a folder with at least as many pages as the largest slot count, keep the mac
 
 ### Handwriting bench
 
-`marker bench handwriting` picks the Chandra model and slot count for the converting machine. It reads the three pages in `bench/handwriting-sample.pdf`: real phone photos of handwritten notebook pages from [GNHK](https://github.com/GoodNotes/GNHK-dataset) (Lee, Chung and Lee, ICDAR 2021, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with uneven light, ruled paper and ink showing through. They are English, since there is no open set of modern Swedish handwriting; `bench/make_handwriting_sample.py` rebuilds the PDF with each quantization that fits in RAM (Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16), times seconds per page and scores the text against `bench/handwriting-sample.txt` (100 = every character right, Markdown and spacing ignored, and so are the English descriptions Chandra writes under figures). The fastest model within 1 point of the best score wins, then 2 slots are tried with it. Each model downloads once (3 to 10 GB). Results are saved in `~/.cache/datalab/surya/md_hwbench.json`, so a stopped bench continues where it was.
+`marker bench handwriting` picks the Chandra model and slot count for the converting machine. It reads the three pages in `bench/handwriting-sample.pdf`: real phone photos of handwritten notebook pages from [GNHK](https://github.com/GoodNotes/GNHK-dataset) (Lee, Chung and Lee, ICDAR 2021, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with uneven light, ruled paper and ink showing through. They are English, since there is no open set of modern Swedish handwriting; `bench/make_handwriting_sample.py` rebuilds the PDF with each quantization that fits in RAM (Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16), times seconds per page and scores the text against `bench/handwriting-sample.txt` (100 = every character right, Markdown and spacing ignored, and so are the English descriptions Chandra writes under figures). It starts with the smallest and the largest model; if the smallest is within 1 point, the ones in between are skipped, since they are slower and can't score higher by more than that. Otherwise all are run and the fastest within 1 point of the best wins. Then 2 slots are tried with it. Each model downloads once (3 to 10 GB). Results are saved in `~/.cache/datalab/surya/md_hwbench.json`, so a stopped bench continues where it was.
 
 ```bash
 marker bench handwriting
@@ -211,7 +211,7 @@ Your own handwriting is the better test, since a model can rank differently on S
 |---|---|---|---|---|
 | HomeServer, Ryzen 5 2600, RX 480 4 GB, 16 GB, Fedora 44 | Q4_K_M | 1 | 95 | 96.0 |
 
-On that machine Q5_K_M, Q6_K and Q8_0 all scored 96.1 at 107 to 123 s/page, and 2 slots gave no speedup, since the 4 GB card holds only part of the model. The times include loading the model once per run.
+On that machine Q5_K_M, Q6_K and Q8_0 all scored 96.1 at 107 to 123 s/page, and 2 slots gave no speedup, since the 4 GB card holds only part of the model. On five pages of Swedish lecture notes (ink on grid paper, not in the repo) all four scored 90.8 to 91.6; what they miss is the same for all of them. The times include loading the model once per run.
 
 Chandra runs under `md_server.py` like Surya (`MD_SERVER_MODEL=chandra`, port `CHANDRA_PORT`, default 18766), so it gets the same crash restarts and memory cap; the Surya server is stopped first so the two never share the GPU.
 

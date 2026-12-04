@@ -135,7 +135,13 @@ def main(argv):
         sc = max(x[1] for x in res[k])
         return sp, sc
 
-    table = {q: measure(q, 1) for q in cands}
+    # Quantization barely changes what Chandra reads, so start with the smallest and the largest model:
+    # if the small one is within 1 point, the ones in between can't win (they are slower) and are skipped.
+    table = {q: measure(q, 1) for q in dict.fromkeys([cands[0], cands[-1]])}
+    if table[cands[0]][1] < table[cands[-1]][1] - 1.0:
+        for q in cands[1:-1]:
+            table[q] = measure(q, 1)
+    table = {q: table[q] for q in cands if q in table}
     best = max(sc for _, sc in table.values())
     ok = [q for q, (sp, sc) in table.items() if sc >= best - 1.0 and sc > 0]
     pick = min(ok, key=lambda q: table[q][0]) if ok else cands[-1]
