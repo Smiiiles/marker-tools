@@ -199,10 +199,9 @@ def summary(st):
         print("\nOnly one run per slot count, so the noise floor is unknown. Differences under ~5% mean nothing.\n"
               "Rerun the same command with ROUNDS 3 to add rounds on top of these results.")
     print(f"smallest slot count within that: {pick}")
-    if os.name == "nt":
-        print(f"\nadd to %APPDATA%\\marker\\env (overrides the RAM tiers on this machine):\nMD_MAX_SLOTS={pick}")
-    else:
-        print(f"\nadd to ~/.config/marker/env (overrides the RAM tiers on this machine):\nexport MD_MAX_SLOTS={pick}")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import md_server
+    md_server.save_env({"MD_MAX_SLOTS": pick})
 
 
 def main(argv):

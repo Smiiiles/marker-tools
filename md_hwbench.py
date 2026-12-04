@@ -126,10 +126,9 @@ def main(argv):
     for q, (sp, sc) in table.items():
         print(f"{q:<10} {sp:>6}   {sc:>5}{'  <- pick' if q == pick else ''}")
     print(f"{pick} with 2 slots: {two[0]} s/page, score {two[1]}")
-    where = "%APPDATA%\\marker\\env" if os.name == "nt" else "~/.config/marker/env"
-    print(f"\nadd to {where} on this machine:")
-    print(f"export CHANDRA_GGUF_MODEL_FILE=chandra-ocr-2.{pick}.gguf")
-    print(f"export CHANDRA_PARALLEL={slots}")
+    sys.path.insert(0, str(TOOLS))
+    import md_server
+    md_server.save_env({"CHANDRA_GGUF_MODEL_FILE": f"chandra-ocr-2.{pick}.gguf", "CHANDRA_PARALLEL": slots})
 
 
 if __name__ == "__main__":
