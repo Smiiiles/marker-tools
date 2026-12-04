@@ -6,7 +6,14 @@
 # dies, memory-capped, stopped afterwards. Model and slots: CHANDRA_GGUF_MODEL_FILE, CHANDRA_PARALLEL
 # (md_bench.py handwriting picks them). Needs the chandra CLI: pipx install chandra-ocr
 set -euo pipefail
-[ -f "$HOME/.config/marker/env" ] && source "$HOME/.config/marker/env"
+if [ -f "$HOME/.config/marker/env" ]; then
+  while IFS= read -r _l || [ -n "$_l" ]; do
+    [[ $_l =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    _n=${BASH_REMATCH[2]}
+    [ -n "${!_n+x}" ] && continue
+    eval "export $_n=${BASH_REMATCH[3]}"
+  done < "$HOME/.config/marker/env"
+fi
 die() { echo "md_chandra: $*" >&2; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd)"
 
