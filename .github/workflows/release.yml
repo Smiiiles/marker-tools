@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Changelog has this version
+        run: .github/release-notes.sh "$GITHUB_REF_NAME" > /dev/null
+
       - name: Collect assets
         run: |
           repo=${GITHUB_REPOSITORY#*/}
@@ -50,10 +53,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$GITHUB_REF_NAME
+          # shellcheck disable=SC2046
+          .github/release-notes.sh "$tag" $(ls dist) > "$RUNNER_TEMP/notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
-          elif [ -f .github/release-notes.md ]; then
-            gh release create "$tag" dist/* --title "$tag" --verify-tag --notes-file .github/release-notes.md
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$tag" dist/* --title "$tag" --verify-tag --generate-notes
+            gh release create "$tag" dist/* --title "$tag" --verify-tag --notes-file "$RUNNER_TEMP/notes.md"
           fi

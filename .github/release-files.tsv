@@ -1,0 +1,4 @@
+`install.sh`	Installer for Linux and macOS
+`install.ps1`	Installer for Windows
+`SHA256SUMS`	SHA-256 checksums of the files above. Check them with `sha256sum -c SHA256SUMS --ignore-missing`
+Source code (zip, tar.gz)	The repo at this version
