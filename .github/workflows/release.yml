@@ -54,7 +54,7 @@ jobs:
         run: |
           tag=$GITHUB_REF_NAME
           # shellcheck disable=SC2046
-          .github/release-notes.sh "$tag" $(ls dist) > "$RUNNER_TEMP/notes.md"
+          .github/release-notes.sh "$tag" --assets $(ls dist) > "$RUNNER_TEMP/notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
             gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"
