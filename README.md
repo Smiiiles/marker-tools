@@ -35,25 +35,13 @@ marker document.pdf
 
 8 GB of RAM works, but long PDFs are slow there. The install takes several GB of disk space. The first conversion downloads about 1.5 GB of models, and the first handwritten page another 3 to 4 GB.
 
-Tested versions: `marker-pdf 2.0.0`, `surya-ocr 0.22.1`, Python 3.12.
+Tested versions, all with Python 3.12: `marker-pdf 2.2.1`, `surya-ocr 0.24.0` on Linux and `marker-pdf 2.0.0`, `surya-ocr 0.22.1` on Windows. macOS gets the same versions as Linux.
 
 ## Installing it
 
 The installer sets up everything, including Python 3.12, and keeps what you already have. You can run it again if something stops halfway.
 
-### Linux
-
-```bash
-curl -fsSL https://github.com/Smiiiles/marker-tools/releases/latest/download/install.sh | bash
-```
-
-### macOS
-
-The bash that comes with macOS is too old for `marker`, so install a newer one first:
-
-```bash
-brew install bash
-```
+### Linux and macOS
 
 ```bash
 curl -fsSL https://github.com/Smiiiles/marker-tools/releases/latest/download/install.sh | bash
@@ -170,9 +158,8 @@ Run `marker check` first. It says what is broken, and `marker repair` fixes most
 | `marker` shows completely different options | Marker's own command replaced this one. On Linux and macOS, run `~/.local/share/marker-tools/marker_remote.sh repair`. On Windows, run the installer again. |
 | `add --queue` | You gave it several files. Add `--queue` to the command. |
 | `no such file` | Check the path, and put quotes around it if it has spaces. |
-| `bad substitution` on macOS | Run `brew install bash`, then open a new terminal. |
+| `needs bash 4.4 or newer` or `bad substitution` on macOS | Run `brew install bash`, then open a new terminal. |
 | The computer runs out of memory or gets very slow | Convert fewer pages at a time: `marker --chunks 10 document.pdf` (Linux and macOS). |
-| `marker check` says the README is tested with another version | Normal after `marker update`, which installs versions newer than the tested ones. Only a problem if conversions fail. |
 | `SERVER DIED` | Run the command again. Pages from the failed run can be wrong or empty. |
 
 More error messages and the known issues are in [docs/troubleshooting.md](docs/troubleshooting.md).

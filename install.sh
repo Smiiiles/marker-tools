@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # marker-tools installer for Linux (Fedora/Nobara, Ubuntu 24.04+) and macOS (Homebrew).
-# Installs the system packages, marker-pdf 2.0.0 + surya-ocr 0.22.1, chandra-ocr with pipx, llama.cpp (b12084),
+# Installs the system packages, marker-pdf 2.2.1 + surya-ocr 0.24.0, chandra-ocr with pipx, llama.cpp (b12084),
 # clones the repo to ~/.local/src/marker-tools and runs marker repair. Safe to rerun.
 set -euo pipefail
 
@@ -31,7 +31,10 @@ elif [ "$OS" = Darwin ]; then
   P=""
   for x in python3.12:python@3.12 pipx:pipx llama-server:llama.cpp pdfinfo:poppler tesseract:tesseract git:git; do command -v "${x%%:*}" >/dev/null || P="$P ${x#*:}"; done
   brew list pango >/dev/null 2>&1 || P="$P pango"
+  # macOS ships bash 3.2, marker needs 4.4
+  bash -c '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404))' || P="$P bash"
   [ -z "$P" ] || brew install $P
+  hash -r
 else
   die "unsupported OS: $OS (Windows: use install.ps1)"
 fi
@@ -44,17 +47,10 @@ export PATH="$HOME/.local/bin:$PATH"
 if pipx list --short 2>/dev/null | grep '^marker-pdf ' >/dev/null; then
   say "marker-pdf already installed, keeping it (marker check compares versions)"
 else
-  say "installing marker-pdf 2.0.0 (several GB, takes a while)"
-  mkdir -p "$HOME/.cache/piptmp"
-  if [ "$OS" = Linux ] && ! command -v nvidia-smi >/dev/null; then
-    say "no NVIDIA GPU: using the CPU build of PyTorch"
-    TMPDIR="$HOME/.cache/piptmp" PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu pipx install --python "$PY312" marker-pdf==2.0.0
-  else
-    TMPDIR="$HOME/.cache/piptmp" pipx install --python "$PY312" marker-pdf==2.0.0
-  fi
-  TMPDIR="$HOME/.cache/piptmp" pipx runpip marker-pdf install surya-ocr==0.22.1
-  TMPDIR="$HOME/.cache/piptmp" pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib
-  rm -rf "$HOME/.cache/piptmp"
+  say "installing marker-pdf 2.2.1"
+  pipx install --python "$PY312" marker-pdf==2.2.1
+  pipx runpip marker-pdf install surya-ocr==0.24.0
+  pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib
 fi
 
 if command -v chandra >/dev/null; then

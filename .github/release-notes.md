@@ -20,7 +20,7 @@ $CHANGES
 
 | Platform | Arch | Notes |
 | --- | --- | --- |
-| Fedora/Nobara, Ubuntu 24.04+ | x86_64 | NVIDIA: CUDA PyTorch. AMD/Intel: CPU PyTorch, Vulkan llama.cpp. Tested |
+| Fedora/Nobara, Ubuntu 24.04+ | x86_64 | Vulkan llama.cpp with a GPU, CPU without. Tested on AMD and Intel |
 | Fedora/Nobara, Ubuntu 24.04+ | aarch64 | CPU llama.cpp. Not tested |
 | macOS (Homebrew) | Apple Silicon | Tested on a MacBook Air M3 8 GB |
 | Windows 10/11 | x64 | NVIDIA GPU with driver 580+. Office formats (DOCX, PPTX, XLSX, EPUB) go through `--server` or mdconv |

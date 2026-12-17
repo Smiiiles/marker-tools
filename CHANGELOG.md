@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-17
+
+### Changed
+
+- The Linux and macOS installer installs marker-pdf 2.2.1 and surya-ocr 0.24.0, which no longer need PyTorch, so the download is several GB smaller. Windows stays on 2.0.0 and 0.22.1.
+
+### Fixed
+
+- macOS: the installer also installs a newer bash when only the built-in 3.2 is there, which `marker` can't run on. With a too old bash, `marker` now says so instead of failing with `bad substitution`.
+- `marker check` no longer fails when marker-pdf or surya-ocr is newer than the tested version, as it is after `marker update`. An older one gives a warning.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added
@@ -90,7 +101,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - First release: one-line installers for Linux, macOS and Windows that set up Marker, Surya, PyTorch, llama.cpp and the `marker` command.
 
-[unreleased]: https://github.com/Smiiiles/marker-tools/compare/v1.4.0...HEAD
+[unreleased]: https://github.com/Smiiiles/marker-tools/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/Smiiiles/marker-tools/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Smiiiles/marker-tools/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Smiiiles/marker-tools/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Smiiiles/marker-tools/compare/v1.3.0...v1.3.1

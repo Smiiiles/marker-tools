@@ -241,12 +241,16 @@ def check():
         got = f"{importlib.metadata.version('marker-pdf')} {importlib.metadata.version('surya-ocr')}"
     except importlib.metadata.PackageNotFoundError:
         got = "? ?"
-    m = re.search(r"marker-pdf ([0-9.]+)`, `surya-ocr ([0-9.]+)", DOC.read_text(encoding="utf-8")) if DOC.is_file() else None
-    want = f"{m.group(1)} {m.group(2)}" if m else None
-    if want is None or got == want:
-        ok(f"marker-pdf/surya-ocr {got}")
+    # the README names the Linux/macOS versions first and the Windows ones last
+    pins = re.findall(r"marker-pdf ([0-9.]+)`, `surya-ocr ([0-9.]+)", DOC.read_text(encoding="utf-8")) if DOC.is_file() else []
+    want = " ".join(pins[-1]) if pins else got
+    nums = [[[int(n) for n in re.findall(r"\d+", v)] for v in s.split()] for s in (got, want)]
+    if "?" in got:
+        bad("marker-pdf or surya-ocr is not installed")
+    elif any(g < w for g, w in zip(*nums)):
+        warn(f"marker-pdf/surya-ocr {got} is older than the tested {want}")
     else:
-        bad(f"installed marker-pdf/surya-ocr {got}, the README is tested with {want}")
+        ok(f"marker-pdf/surya-ocr {got}" + ("" if got == want else f" (newer than the tested {want})"))
     try:
         meta = json.loads((Path(PY).parent.parent / "pipx_metadata.json").read_text(encoding="utf-8"))
         pinned = meta["main_package"].get("pinned")

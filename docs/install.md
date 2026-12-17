@@ -16,16 +16,8 @@ Ubuntu 24.04 or newer:
 sudo apt install python3.12 pipx poppler-utils libpango-1.0-0 libpangoft2-1.0-0 tesseract-ocr
 ```
 
-With an NVIDIA GPU:
-
 ```bash
-pipx install --python python3.12 marker-pdf && pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib && pipx ensurepath
-```
-
-Without an NVIDIA GPU (Intel or AMD), install the CPU build of PyTorch instead. The default CUDA build is several GB of dead weight there (6.0 GB vs 1.6 GB venv on the HP laptop). `TMPDIR` on disk is needed on Fedora, where `/tmp` is a size-limited tmpfs:
-
-```bash
-mkdir -p ~/.cache/piptmp && TMPDIR=~/.cache/piptmp PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu pipx install --python python3.12 marker-pdf && pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib && pipx ensurepath
+pipx install --python python3.12 marker-pdf==2.2.1 && pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib && pipx ensurepath
 ```
 
 Open a new terminal. Download a llama.cpp release from https://github.com/ggml-org/llama.cpp/releases (Vulkan build for Intel and AMD GPUs, CUDA for NVIDIA, plain CPU otherwise) and unpack it. Then tell the tools where `llama-server` is, with your real path:
@@ -41,11 +33,11 @@ echo 'export LLAMA_CPP_BINARY=/full/path/to/llama-server' >> ~/.config/marker/en
 ## macOS
 
 ```bash
-brew install python@3.12 pipx llama.cpp poppler pango tesseract
+brew install bash python@3.12 pipx llama.cpp poppler pango tesseract
 ```
 
 ```bash
-pipx install --python python3.12 marker-pdf && pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib && pipx ensurepath
+pipx install --python python3.12 marker-pdf==2.2.1 && pipx inject marker-pdf weasyprint mammoth openpyxl python-pptx ebooklib && pipx ensurepath
 ```
 
 ```bash
@@ -56,7 +48,7 @@ mkdir -p ~/.config/marker/skip
 
 ## Why these versions
 
-- Python 3.12: Marker needs `numpy<2.0`, which has no prebuilt packages for Python 3.13 or newer. A newer Python fails while building numpy.
+- Python 3.12 is the version everything is tested with.
 - `poppler` provides `pdfinfo`, used by `marker_chunks.sh`.
 - The first run downloads about 1.5 GB of models.
 - Marker is pinned (`pipx pin marker-pdf`), because a newer Marker can rename or drop options these scripts use. `marker check` compares the installed versions with the ones in the README.

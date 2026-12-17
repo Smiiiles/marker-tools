@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
+  echo "marker: needs bash 4.4 or newer, this is $BASH_VERSION (macOS: brew install bash, then open a new terminal)" >&2
+  exit 1
+fi
 if [ -f "$HOME/.config/marker/env" ]; then
   while IFS= read -r _l || [ -n "$_l" ]; do
     [[ $_l =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
@@ -131,7 +135,9 @@ PY
     [ -f "$DOC" ] && want="$(grep -o 'marker-pdf [0-9.]*`, `surya-ocr [0-9.]*' "$DOC" | head -n 1 | sed 's/`, `/ /; s/marker-pdf //; s/surya-ocr //')"
     if [ -z "$want" ]; then ok "installed marker-pdf/surya-ocr: $got"
     elif [ "$got" = "$want" ]; then ok "versions match the README: marker-pdf/surya-ocr $got"
-    else bad "installed marker-pdf/surya-ocr $got, the README is tested with $want: reinstall as in ## Install"; fi
+    elif [[ "$got" = *\?* ]]; then bad "could not read the marker-pdf/surya-ocr versions"
+    elif newer "${got% *}" "${want% *}" || newer "${got#* }" "${want#* }"; then warn "marker-pdf/surya-ocr $got is older than the tested $want (run: marker update)"
+    else ok "marker-pdf/surya-ocr $got (newer than the tested $want)"; fi
   else
     bad "marker-pdf venv missing: install as in ## Install"
   fi
