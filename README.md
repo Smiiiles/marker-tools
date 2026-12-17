@@ -420,7 +420,7 @@ MARKER_REMOTE_SHARE=/path/of/the/share/on/the/server
 `mdconv` makes Claude read PDFs and office files as Markdown. PDFs and images go through `marker`, pptx/ppt/odp through LibreOffice and then `marker`, docx/xlsx/epub/msg/html/zip through [MarkItDown](https://github.com/microsoft/markitdown), and audio, video and video URLs through [transcribe](https://github.com/Smiiiles/transcribe). Results are cached in `~/.cache/mdconv`, keyed on file name, mtime and size, so a file is converted once and moving it with `mv` keeps the cache.
 
 - **Claude Code** (also the Code tab in the desktop app): a `Read` hook swaps the file for its Markdown. No extra tokens. Images are left alone, so screenshots still reach Claude as pictures.
-- **Claude desktop app, Chat tab**: a local MCP server with one tool, `to_markdown(path)`. Claude calls it by itself when you give it the path to a local file, so there's no command to type. Files dragged into the chat are not converted: they're uploaded to Anthropic's servers, where the local server can't reach them, and Claude reads them with its own PDF reader. To get Marker output, paste the file's path instead of attaching the file.
+- **Claude desktop app, Chat tab**: a local MCP server with two tools: `to_markdown(path)` for documents and images, and `transcribe(path, language, track)` for audio, video and video URLs. Claude calls them by itself when you give it a file path or a video link, so there's no command to type. Files dragged into the chat are not converted: they're uploaded to Anthropic's servers, where the local server can't reach them, and Claude reads them with its own PDF reader. To get Marker output, paste the file's path instead of attaching the file.
 
 ### Install
 
@@ -489,7 +489,7 @@ It adds the `Read` hook to `~\.claude\settings.json` and the `to_markdown` serve
 - Slides need LibreOffice (`soffice`). Audio, video and URLs need `transcribe`. Without them those file types are skipped.
 - The first read of a PDF waits for `marker`: about a minute for a short one, longer for books. After that it comes from the cache.
 - The hook lets Claude read PDFs and office files without a permission prompt.
-- A long conversion in the Chat tab may time out. Run `mdconv FILE` in a terminal first, and the chat gets the cached result.
+- In the Chat tab, long conversions run in the background. After 45 seconds Claude gets "Still running" and asks again until the result is ready.
 - Not yet tested on the 8 GB MacBook Air or on Windows.
 
 ## Troubleshooting

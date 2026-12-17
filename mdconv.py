@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path
 
 BIN = Path.home() / ".local/bin"
@@ -18,6 +18,8 @@ SLIDES = {".pptx", ".ppt", ".odp"}
 MEDIA = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus", ".aac", ".mp4", ".mkv", ".webm", ".mov"}
 HOOK = OFFICE | SLIDES | MEDIA | {".pdf"}
 ALL = HOOK | IMAGE
+WAIT = 45   # seconds per MCP call, under the clients' tool timeouts
+JOBS = {}
 
 
 
@@ -29,7 +31,7 @@ def run(cmd, log):
     subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
-def transcript(target, d):
+def transcript(target, d, opts=()):
     md = d / "transcript.md"
     if md.exists():
         return md
@@ -38,7 +40,7 @@ def transcript(target, d):
         return None
     d.mkdir(parents=True, exist_ok=True)
     with open(d / "log.txt", "w", encoding="utf-8", errors="replace") as log:
-        run([tr, target], log)
+        run([tr, *opts, target], log)
     m = re.findall(r"done: (.+?\.md) \(", (d / "log.txt").read_text(encoding="utf-8", errors="replace"))
     if not m:
         return None
@@ -46,21 +48,24 @@ def transcript(target, d):
     return md
 
 
-def convert(path, exts=ALL):
+def convert(path, exts=ALL, opts=()):
+    tag = "|".join(opts)
     if str(path).startswith(("http://", "https://")):
-        return transcript(path, CACHE / hashlib.sha1(path.encode()).hexdigest()[:16])
+        return transcript(path, CACHE / hashlib.sha1((path + tag).encode()).hexdigest()[:16], opts)
     src = Path(path).expanduser().resolve()
     ext = src.suffix.lower()
     if ext not in exts or not src.is_file():
         return None
     st = src.stat()
-    d = CACHE / hashlib.sha1(f"{src.name}|{st.st_mtime_ns}|{st.st_size}".encode()).hexdigest()[:16]
+    if ext not in MEDIA:
+        tag = ""
+    d = CACHE / hashlib.sha1(f"{src.name}|{st.st_mtime_ns}|{st.st_size}{tag}".encode()).hexdigest()[:16]
     md = d / (src.stem + ".md")
     hit = md if md.exists() else next(d.glob("*/*.md"), None)
     if hit:
         return hit
     if ext in MEDIA:
-        return transcript(src, d)
+        return transcript(src, d, opts)
     d.mkdir(parents=True, exist_ok=True)
     with open(d / "log.txt", "w", encoding="utf-8", errors="replace") as log:
         if ext in OFFICE:
@@ -89,12 +94,43 @@ def hook():
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": ti}}))
 
 
+def start(path, opts):
+    """Run convert in the background. Returns (finished, md); calling again picks up the same job."""
+    key = (path, opts)
+    if key not in JOBS:
+        out = []
+
+        def work():
+            try:
+                out.append(convert(path, opts=opts))
+            except Exception:
+                out.append(None)
+
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        JOBS[key] = t, out
+    t, out = JOBS[key]
+    t.join(WAIT)
+    if t.is_alive():
+        return False, None
+    del JOBS[key]
+    return True, out[0]
+
+
 def mcp():
-    tool = {
+    again = " Long jobs return 'Still running': call again with the same arguments until the text comes back."
+    tools = [{
         "name": "to_markdown",
-        "description": "Convert a local PDF, image, docx, pptx, xlsx, epub, html, zip, audio or video file, or a video URL (YouTube etc.), to Markdown. Use instead of reading such files directly.",
+        "description": "Convert a local PDF, image, docx, pptx, xlsx, epub, html or zip file to Markdown. Use instead of reading such files directly." + again,
         "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
-    }
+    }, {
+        "name": "transcribe",
+        "description": "Transcribe a video or audio file, or a video URL (YouTube etc.), to text. Use this to transcribe, summarize or quote a video, instead of running the transcribe command in a shell." + again,
+        "inputSchema": {"type": "object", "properties": {
+            "path": {"type": "string", "description": "Video URL or local file path"},
+            "language": {"type": "string", "pattern": "^[a-z]{2,3}$", "description": "Spoken language code (sv, en, de). Default: detected"},
+            "track": {"type": "integer", "minimum": 0, "description": "Local video only: audio track number. Default: best English track"}}, "required": ["path"]},
+    }]
     for line in sys.stdin:
         try:
             msg = json.loads(line)
@@ -107,15 +143,23 @@ def mcp():
             res = {"protocolVersion": msg.get("params", {}).get("protocolVersion", "2025-06-18"),
                    "capabilities": {"tools": {}}, "serverInfo": {"name": "mdconv", "version": "1"}}
         elif m == "tools/list":
-            res = {"tools": [tool]}
+            res = {"tools": tools}
         elif m == "tools/call":
-            p = msg["params"].get("arguments", {}).get("path", "")
-            try:
-                md = convert(p)
-            except Exception:
-                md = None
-            text = md.read_text(encoding="utf-8", errors="replace") if md else f"Could not convert {p}"
-            res = {"content": [{"type": "text", "text": text}], "isError": md is None}
+            args = msg["params"].get("arguments", {})
+            p, lang, track = args.get("path", ""), args.get("language"), args.get("track")
+            opts = ()
+            if re.fullmatch("[a-z]{2,3}", str(lang)):
+                opts += ("-l", lang)
+            if isinstance(track, int) and track >= 0:
+                opts += ("-a", str(track))
+            done, md = start(p, opts)
+            if not done:
+                text = f"Still running: {p}. Call again with the same arguments to get the result."
+            elif md:
+                text = md.read_text(encoding="utf-8", errors="replace")
+            else:
+                text = f"Could not convert {p}"
+            res = {"content": [{"type": "text", "text": text}], "isError": done and md is None}
         elif m == "ping":
             res = {}
         else:
