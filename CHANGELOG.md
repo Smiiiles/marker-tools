@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-30
+
+### Fixed
+
+- `mdconv` on Windows: `transcribe` works when the title has letters like å, ä or ö. It used to answer "Could not convert" although the transcript was made.
+
+### Changed
+
+- `mdconv` MCP server: when `transcribe` fails, the answer includes the last lines of its log.
+
 ## [1.4.1] - 2026-12-17
 
 ### Changed
@@ -101,7 +111,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - First release: one-line installers for Linux, macOS and Windows that set up Marker, Surya, PyTorch, llama.cpp and the `marker` command.
 
-[unreleased]: https://github.com/Smiiiles/marker-tools/compare/v1.4.1...HEAD
+[unreleased]: https://github.com/Smiiiles/marker-tools/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/Smiiiles/marker-tools/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/Smiiiles/marker-tools/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Smiiiles/marker-tools/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Smiiiles/marker-tools/compare/v1.3.1...v1.3.2

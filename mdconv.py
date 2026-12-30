@@ -31,6 +31,15 @@ def run(cmd, log):
     subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
+def read_log(d):
+    """transcribe 1.0.2 and older write the log in the Windows code page, newer ones in UTF-8."""
+    raw = (d / "log.txt").read_bytes()
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
+
+
 def transcript(target, d, opts=()):
     md = d / "transcript.md"
     if md.exists():
@@ -41,9 +50,10 @@ def transcript(target, d, opts=()):
     d.mkdir(parents=True, exist_ok=True)
     with open(d / "log.txt", "w", encoding="utf-8", errors="replace") as log:
         run([tr, *opts, target], log)
-    m = re.findall(r"done: (.+?\.md) \(", (d / "log.txt").read_text(encoding="utf-8", errors="replace"))
+    text = read_log(d)
+    m = re.findall(r"done: (.+?\.md) \(", text)
     if not m:
-        return None
+        raise RuntimeError("\n".join(text.strip().splitlines()[-5:])[-1500:])
     shutil.copy(m[-1], md)
     return md
 
@@ -103,8 +113,8 @@ def start(path, opts):
         def work():
             try:
                 out.append(convert(path, opts=opts))
-            except Exception:
-                out.append(None)
+            except Exception as e:
+                out.append(e)
 
         t = threading.Thread(target=work, daemon=True)
         t.start()
@@ -155,11 +165,11 @@ def mcp():
             done, md = start(p, opts)
             if not done:
                 text = f"Still running: {p}. Call again with the same arguments to get the result."
-            elif md:
+            elif isinstance(md, Path):
                 text = md.read_text(encoding="utf-8", errors="replace")
             else:
-                text = f"Could not convert {p}"
-            res = {"content": [{"type": "text", "text": text}], "isError": done and md is None}
+                text = f"Could not convert {p}" + (f"\n{md}" if md else "")
+            res = {"content": [{"type": "text", "text": text}], "isError": done and not isinstance(md, Path)}
         elif m == "ping":
             res = {}
         else:
@@ -178,6 +188,9 @@ if __name__ == "__main__":
         mcp()
     elif a:
         for p in a:
-            print(convert(p) or f"skip: {p}")
+            try:
+                print(convert(p) or f"skip: {p}")
+            except (OSError, RuntimeError) as e:
+                print(f"failed: {p}\n{e}")
     else:
         sys.exit("usage: mdconv FILE... | --hook | --mcp")
